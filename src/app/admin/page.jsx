@@ -541,7 +541,7 @@ export default function AdminPage() {
         ) : tab === 'orders' && can('orders_view') && !can('orders_manage') ? (
           <AdminOrderSummary orders={orders} />
         ) : tab === "mqtt-server" && can('mqtt') ? (
-          <AdminMqttServer accessToken={accessToken} />
+          <AdminMqttServer accessToken={accessToken} adminEmail={user?.email || ""} />
         ) : tab === "monitoring" && can('monitoring') ? (
           <AdminMonitoring accessToken={accessToken} />
         ) : tab === "hardware" && can('hardware') ? (
