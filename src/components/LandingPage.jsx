@@ -14,6 +14,7 @@ import LandingShowcase from "./LandingShowcase";
 import LandingAnalytics from "./LandingAnalytics";
 import LandingJourney from "./LandingJourney";
 import VoiceSubscriptionSection from "./VoiceSubscriptionSection";
+import SoftwareSubscriptionSection from "./SoftwareSubscriptionSection";
 import LandingCta from "./LandingCta";
 import LandingFooter from "./LandingFooter";
 
@@ -226,6 +227,7 @@ export default function LandingPage() {
         />
         <LandingAnalytics videoRef={videoRef} />
         <LandingJourney />
+        <SoftwareSubscriptionSection />
         <VoiceSubscriptionSection />
         <LandingCta handleAddToCart={handleAddToCart} router={router} />
       </main>

@@ -16,7 +16,7 @@ import {
   setLocalVoiceSubscription,
 } from "@/lib/voiceSubscription";
 
-const EDITABLE_PLAN_IDS = ["starter", "pro", "business"];
+const EDITABLE_PLAN_IDS = ["starter", "home", "pro", "business"];
 
 export default function AdminVoiceSubscription({ accessToken, onNotice }) {
   const [settings, setSettings] = useState(DEFAULT_VOICE_SUBSCRIPTION);
@@ -200,18 +200,26 @@ export default function AdminVoiceSubscription({ accessToken, onNotice }) {
             <div>
               <h3 className="text-xs font-black uppercase tracking-wider text-text">Additional plan catalog</h3>
               <p className="mt-1 text-[11px] font-medium text-text-muted">
-                Starter, Pro and Business are editable below. Add one feature per line; changes appear in the live preview after saving.
+                Activate each tier independently. Inactive tiers show Coming Soon on the website; add one feature per line.
               </p>
             </div>
 
-            <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
+            <div className="grid grid-cols-1 gap-3 lg:grid-cols-4">
               {editablePlans.map((plan) => (
                 <article key={plan.id} className="space-y-3 rounded-2xl border border-border bg-background/60 p-4">
                   <div className="flex items-center justify-between gap-3">
                     <span className="rounded-full bg-accent/10 px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-accent">
                       {plan.id}
                     </span>
-                    <span className="text-[10px] font-bold text-text-muted">Editable plan</span>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={plan.active}
+                      onClick={() => updatePlan(plan.id, { active: !plan.active })}
+                      className={`rounded-full border px-2.5 py-1 text-[10px] font-black transition ${plan.active ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-500" : "border-border bg-card text-text-muted"}`}
+                    >
+                      {plan.active ? "Active" : "Coming Soon"}
+                    </button>
                   </div>
 
                   <label className="block text-[10px] font-black uppercase tracking-wider text-text-muted">
@@ -376,6 +384,13 @@ export default function AdminVoiceSubscription({ accessToken, onNotice }) {
                       : "border-border bg-card/60"
                   }`}
                 >
+                  {!plan.active && (
+                    <div className="absolute inset-0 z-10 flex items-center justify-center rounded-2xl bg-background/25 backdrop-blur-[2px]">
+                      <span className="rounded-full border border-border bg-card/90 px-4 py-2 text-xs font-black uppercase tracking-wider text-text-muted shadow-lg">
+                        Coming Soon
+                      </span>
+                    </div>
+                  )}
                   {plan.badge && (
                     <span className="absolute -top-3 right-4 rounded-full bg-gradient-to-r from-amber-500 to-orange-500 px-3 py-0.5 text-[10px] font-black uppercase tracking-wider text-black shadow-md">
                       {plan.badge}
@@ -407,13 +422,16 @@ export default function AdminVoiceSubscription({ accessToken, onNotice }) {
 
                   <button
                     type="button"
+                    disabled={!plan.active}
                     className={`mt-6 w-full rounded-xl py-3 text-xs font-black transition ${
-                      isHighlighted
+                      !plan.active
+                        ? "cursor-not-allowed border border-border bg-background/70 text-text-muted"
+                        : isHighlighted
                         ? "bg-accent text-[var(--btn-text)] shadow-md hover:brightness-105"
                         : "border border-border bg-background text-text hover:border-accent"
                     }`}
                   >
-                    {plan.cta || `Choose ${plan.name}`}
+                    {plan.active ? plan.cta || `Choose ${plan.name}` : "Coming Soon"}
                   </button>
                 </div>
               );

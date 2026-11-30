@@ -13,6 +13,7 @@ import {
   LayoutDashboard,
   Mail,
   Headset,
+  Package,
   Users,
   RefreshCw,
   Radio,
@@ -27,6 +28,7 @@ import AdminApprovalQueue from "./AdminApprovalQueue";
 import AdminOrderPipeline from "./AdminOrderPipeline";
 import AdminOrderDrawer from "./AdminOrderDrawer";
 import AdminVoiceSubscription from "./AdminVoiceSubscription";
+import AdminSoftwarePlans from "./AdminSoftwarePlans";
 import AdminMonitoring from "./monitoring/AdminMonitoring";
 import AdminMqttServer from "./AdminMqttServer";
 import AdminStaff from "./AdminStaff";
@@ -46,7 +48,7 @@ const stageColors = {
 };
 
 const ADMIN_TAB_COOKIE = "vikatech_admin_tab";
-const ADMIN_TABS = ["orders", "support", "staff", "users", "hardware", "subscriptions", "monitoring", "mqtt-server"];
+const ADMIN_TABS = ["orders", "support", "staff", "users", "hardware", "subscriptions", "software-plans", "monitoring", "mqtt-server"];
 
 function readAdminTabCookie() {
   if (typeof document === "undefined") return "orders";
@@ -174,7 +176,7 @@ export default function AdminPage() {
 
   useEffect(() => {
     if (!adminRole) return;
-    const feature = { orders: 'orders_view', support: 'support', users: 'approvals', hardware: 'hardware', subscriptions: 'voice_plans', monitoring: 'monitoring', 'mqtt-server': 'mqtt' }[tab];
+    const feature = { orders: 'orders_view', support: 'support', users: 'approvals', hardware: 'hardware', subscriptions: 'voice_plans', 'software-plans': 'software_plans', monitoring: 'monitoring', 'mqtt-server': 'mqtt' }[tab];
     if (feature && !hasAdminPermission(adminRole, adminPermissions, feature)) setTab('staff');
   }, [adminRole, adminPermissions, tab]);
 
@@ -524,6 +526,19 @@ export default function AdminPage() {
               <span>Voice Plans</span>
             </button>}
 
+            {can('software_plans') && <button
+              type="button"
+              onClick={() => setTab("software-plans")}
+              className={`inline-flex shrink-0 items-center gap-2 rounded-xl px-4 py-2 text-xs transition-all ${
+                tab === "software-plans"
+                  ? "bg-card text-text border border-border shadow-sm font-black"
+                  : "text-text-muted hover:text-text hover:bg-card/40 font-bold"
+              }`}
+            >
+              <Package size={15} className={tab === "software-plans" ? "text-cyan-500" : "text-text-muted"} />
+              <span>Software Plans</span>
+            </button>}
+
             <button type="button" onClick={() => setTab('staff')} aria-current={tab === 'staff' ? 'page' : undefined}
               className={`inline-flex shrink-0 items-center gap-2 rounded-xl px-4 py-2 text-xs transition-colors ${tab === 'staff' ? 'border border-amber-500/30 bg-amber-500/10 font-black text-amber-700 shadow-sm dark:text-amber-300' : 'font-bold text-text-muted hover:bg-amber-500/10 hover:text-text'}`}>
               <Users size={15} /> Admin team
@@ -561,6 +576,8 @@ export default function AdminPage() {
           />
         ) : tab === "subscriptions" && can('voice_plans') ? (
           <AdminVoiceSubscription accessToken={accessToken} onNotice={setNotice} />
+        ) : tab === "software-plans" && can('software_plans') ? (
+          <AdminSoftwarePlans accessToken={accessToken} onNotice={setNotice} />
         ) : tab === 'orders' && can('orders_manage') ? (
           <AdminOrderPipeline
             filtered={filtered}
@@ -577,7 +594,7 @@ export default function AdminPage() {
         ) : <AdminStaff accessToken={accessToken} role={adminRole} onRefreshAccess={() => load(true)} />}
 
         {/* Operational Telemetry Cards */}
-        {can('orders_manage') && !['hardware', 'subscriptions', 'monitoring', 'mqtt-server', 'support', 'staff'].includes(tab) && (
+        {can('orders_manage') && !['hardware', 'subscriptions', 'software-plans', 'monitoring', 'mqtt-server', 'support', 'staff'].includes(tab) && (
           <section className="mt-8 grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="flex items-start gap-3 rounded-2xl border border-border bg-card/60 p-4 backdrop-blur-sm sm:p-5">
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-accent/20 bg-accent/10 text-accent">

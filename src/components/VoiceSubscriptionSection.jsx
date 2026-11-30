@@ -124,6 +124,13 @@ export default function VoiceSubscriptionSection() {
                   highlighted ? PLAN_ACCENTS[index % PLAN_ACCENTS.length] : "border-border hover:border-accent/40"
                 }`}
               >
+                {!plan.active && (
+                  <div className="absolute inset-0 z-10 flex items-center justify-center rounded-3xl bg-background/25 backdrop-blur-[2px]">
+                    <span className="rounded-full border border-border bg-card/90 px-4 py-2 text-xs font-black uppercase tracking-wider text-text-muted shadow-lg">
+                      Coming Soon
+                    </span>
+                  </div>
+                )}
                 {plan.badge && (
                   <div className="absolute -top-3.5 right-5 flex items-center gap-1 rounded-full bg-gradient-to-r from-amber-500 to-orange-500 px-3 py-1 text-[10px] font-black uppercase tracking-wider text-black shadow-md">
                     {plan.id === "home" && <Sparkles size={11} />}
@@ -162,16 +169,15 @@ export default function VoiceSubscriptionSection() {
                 </div>
 
                 <div className="mt-8 pt-2">
-                  <a
-                    href="/login"
-                    className={`inline-flex min-h-12 w-full items-center justify-center rounded-2xl px-4 text-xs font-black transition active:scale-[0.99] ${
-                      highlighted
-                        ? "bg-accent text-[var(--btn-text)] shadow-md hover:brightness-105"
-                        : "border border-border bg-background text-text hover:border-accent hover:text-accent"
-                    }`}
-                  >
-                    {plan.cta || `Choose ${plan.name}`}
-                  </a>
+                  {plan.active ? (
+                    <a href="/login" className={`inline-flex min-h-12 w-full items-center justify-center rounded-2xl px-4 text-xs font-black transition active:scale-[0.99] ${highlighted ? "bg-accent text-[var(--btn-text)] shadow-md hover:brightness-105" : "border border-border bg-background text-text hover:border-accent hover:text-accent"}`}>
+                      {plan.cta || `Choose ${plan.name}`}
+                    </a>
+                  ) : (
+                    <button type="button" disabled className="inline-flex min-h-12 w-full cursor-not-allowed items-center justify-center rounded-2xl border border-border bg-background/70 px-4 text-xs font-black text-text-muted">
+                      Coming Soon
+                    </button>
+                  )}
                 </div>
               </div>
             );
