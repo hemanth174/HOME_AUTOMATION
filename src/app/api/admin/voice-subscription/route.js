@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/adminServer";
-import { DEFAULT_VOICE_SUBSCRIPTION } from "@/lib/voiceSubscription";
+import { mergeVoiceSubscriptionSettings } from "@/lib/voiceSubscription";
 import { updateInMemorySettings, getCachedSettings } from "@/app/api/voice-subscription/route";
 
 export const dynamic = "force-dynamic";
@@ -17,8 +17,9 @@ export async function GET(request) {
       .maybeSingle();
 
     if (!error && data?.value) {
-      updateInMemorySettings(data.value);
-      return NextResponse.json({ settings: data.value });
+      const settings = mergeVoiceSubscriptionSettings(data.value);
+      updateInMemorySettings(settings);
+      return NextResponse.json({ settings });
     }
   } catch {}
 

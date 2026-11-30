@@ -144,7 +144,7 @@ export default function ScheduleFormModal({ state }) {
                 min={toDateInputValue()}
                 value={scheduleDate}
                 onChange={(event) => setScheduleDate(event.target.value)}
-                className="w-full rounded-lg border-[1.5px] border-border bg-input px-3 py-2.5 text-sm font-bold text-text outline-none transition-all focus:border-accent focus:shadow-[0_0_0_3px_var(--accent-bg)]"
+                className="admin-date-input w-full rounded-lg border-[1.5px] border-border bg-input px-3 py-2.5 text-sm font-bold text-text outline-none transition-all focus:border-accent focus:shadow-[0_0_0_3px_var(--accent-bg)]"
               />
               {scheduleDate && (
                 <p className="text-[11px] font-bold text-accent">

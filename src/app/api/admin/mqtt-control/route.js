@@ -4,6 +4,13 @@ import { getMqttControlClient, getMqttControlConfigError } from '@/lib/mqttContr
 
 export const dynamic = 'force-dynamic';
 
+function ownerForAdminEmail(email) {
+  const normalized = (email || '').trim().toLowerCase();
+  if (normalized === 'ramasaiahemanth@gmail.com') return 'hemanth';
+  if (normalized === 'lrvkausthubh@gmail.com') return 'lrv';
+  return null;
+}
+
 function explainSchemaError(error) {
   const message = error?.message || 'Could not read MQTT control state.';
   if (/schema cache|mqtt_server_requests|mqtt_server_schedules|mqtt_schedule_action/i.test(message)) {
@@ -42,13 +49,13 @@ export async function POST(request) {
   let data;
   let error;
   if (payload.action === 'start' && ['lrv', 'hemanth'].includes(payload.owner)) {
-    ({ data, error } = await mqtt.rpc('mqtt_request_start', { p_owner: payload.owner, p_requested_by: auth.user.email }));
+    ({ data, error } = await mqtt.rpc('mqtt_request_start', { p_owner: payload.owner, p_requested_by: auth.user.email, p_requester_owner: ownerForAdminEmail(auth.user.email) }));
   } else if (payload.action === 'stop') {
-    ({ data, error } = await mqtt.rpc('mqtt_request_stop', { p_requested_by: auth.user.email }));
+    ({ data, error } = await mqtt.rpc('mqtt_request_stop', { p_requested_by: auth.user.email, p_requester_owner: ownerForAdminEmail(auth.user.email) }));
   } else if (payload.action === 'approve' && payload.requestId) {
-    ({ data, error } = await mqtt.rpc('mqtt_approve_request', { p_request_id: payload.requestId, p_approver: auth.user.email }));
+    ({ data, error } = await mqtt.rpc('mqtt_approve_request', { p_request_id: payload.requestId, p_approver: auth.user.email, p_approver_owner: ownerForAdminEmail(auth.user.email) }));
   } else if (payload.action === 'reject' && payload.requestId) {
-    ({ data, error } = await mqtt.rpc('mqtt_reject_request', { p_request_id: payload.requestId, p_approver: auth.user.email, p_note: payload.note || null }));
+    ({ data, error } = await mqtt.rpc('mqtt_reject_request', { p_request_id: payload.requestId, p_approver: auth.user.email, p_approver_owner: ownerForAdminEmail(auth.user.email), p_note: payload.note || null }));
   } else {
     return NextResponse.json({ error: 'Choose a laptop, server action, or approval request.' }, { status: 400 });
   }
@@ -64,6 +71,8 @@ export async function POST(request) {
       ? 'A request must be approved by the other admin.'
       : data.reason === 'request_not_pending'
       ? 'This request is no longer waiting for approval.'
+      : data.reason === 'target_owner_approval_required'
+      ? 'Only the target laptop owner can approve this request.'
       : 'The MQTT request could not be accepted.';
     return NextResponse.json({ ...data, error: message }, { status: 409 });
   }

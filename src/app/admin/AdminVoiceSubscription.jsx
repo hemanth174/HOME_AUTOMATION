@@ -3,19 +3,20 @@
 import { useEffect, useState } from "react";
 import {
   Check,
-  CheckCircle2,
-  Eye,
   EyeOff,
-  Flame,
-  HelpCircle,
   LoaderCircle,
   Mic,
   Save,
-  Shield,
   Sparkles,
-  Zap,
 } from "lucide-react";
-import { DEFAULT_VOICE_SUBSCRIPTION, setLocalVoiceSubscription } from "@/lib/voiceSubscription";
+import {
+  DEFAULT_VOICE_SUBSCRIPTION,
+  getVoicePlans,
+  mergeVoiceSubscriptionSettings,
+  setLocalVoiceSubscription,
+} from "@/lib/voiceSubscription";
+
+const EDITABLE_PLAN_IDS = ["starter", "pro", "business"];
 
 export default function AdminVoiceSubscription({ accessToken, onNotice }) {
   const [settings, setSettings] = useState(DEFAULT_VOICE_SUBSCRIPTION);
@@ -30,7 +31,7 @@ export default function AdminVoiceSubscription({ accessToken, onNotice }) {
         const res = await fetch("/api/voice-subscription");
         const json = await res.json();
         if (active && json.settings) {
-          setSettings(json.settings);
+          setSettings(mergeVoiceSubscriptionSettings(json.settings));
         }
       } catch {
         // Keep defaults
@@ -66,6 +67,30 @@ export default function AdminVoiceSubscription({ accessToken, onNotice }) {
     } finally {
       setSaving(false);
     }
+  };
+
+  const plans = getVoicePlans(settings);
+  const editablePlans = plans.filter((plan) => EDITABLE_PLAN_IDS.includes(plan.id));
+
+  const updatePlan = (planId, patch) => {
+    setSettings((prev) => ({
+      ...prev,
+      plans: getVoicePlans(prev).map((plan) =>
+        plan.id === planId ? { ...plan, ...patch } : plan,
+      ),
+    }));
+  };
+
+  const updatePlanFeatures = (planId, value) => {
+    const features = value
+      .split("\n")
+      .map((feature) => feature.trim())
+      .filter(Boolean);
+    updatePlan(planId, {
+      features,
+      monthlyFeatures: features,
+      yearlyFeatures: features,
+    });
   };
 
   if (loading) {
@@ -125,7 +150,7 @@ export default function AdminVoiceSubscription({ accessToken, onNotice }) {
             {/* Monthly Price Field */}
             <div className="space-y-1.5">
               <label className="text-[11px] font-black uppercase tracking-wider text-text-muted">
-                Monthly Plan Amount
+                Home Monthly Plan Amount
               </label>
               <div className="relative">
                 <input
@@ -136,13 +161,13 @@ export default function AdminVoiceSubscription({ accessToken, onNotice }) {
                   className="min-h-11 w-full rounded-xl border border-border bg-background px-3.5 font-mono text-sm font-black text-text outline-none transition focus:border-accent"
                 />
               </div>
-              <p className="text-[10px] font-medium text-text-muted">Billed every month. Includes standard AI voice control.</p>
+              <p className="text-[10px] font-medium text-text-muted">Controls the Voice Home tier shown in the pricing cards.</p>
             </div>
 
             {/* Yearly Price Field */}
             <div className="space-y-1.5">
               <label className="text-[11px] font-black uppercase tracking-wider text-text-muted">
-                Yearly Plan Amount
+                Home Yearly Plan Amount
               </label>
               <div className="relative">
                 <input
@@ -153,7 +178,7 @@ export default function AdminVoiceSubscription({ accessToken, onNotice }) {
                   className="min-h-11 w-full rounded-xl border border-border bg-background px-3.5 font-mono text-sm font-black text-text outline-none transition focus:border-accent"
                 />
               </div>
-              <p className="text-[10px] font-medium text-text-muted">Billed annually. Recommended for whole-home deployments.</p>
+              <p className="text-[10px] font-medium text-text-muted">Controls the annual price for the Voice Home tier.</p>
             </div>
 
             {/* Discount Badge Text */}
@@ -168,6 +193,89 @@ export default function AdminVoiceSubscription({ accessToken, onNotice }) {
                 placeholder="e.g. Save 20% · 2 Months Free"
                 className="min-h-11 w-full rounded-xl border border-border bg-background px-3.5 text-xs font-black text-text outline-none transition focus:border-accent"
               />
+            </div>
+          </div>
+
+          <div className="space-y-3 border-t border-border/70 pt-5">
+            <div>
+              <h3 className="text-xs font-black uppercase tracking-wider text-text">Additional plan catalog</h3>
+              <p className="mt-1 text-[11px] font-medium text-text-muted">
+                Starter, Pro and Business are editable below. Add one feature per line; changes appear in the live preview after saving.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
+              {editablePlans.map((plan) => (
+                <article key={plan.id} className="space-y-3 rounded-2xl border border-border bg-background/60 p-4">
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="rounded-full bg-accent/10 px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-accent">
+                      {plan.id}
+                    </span>
+                    <span className="text-[10px] font-bold text-text-muted">Editable plan</span>
+                  </div>
+
+                  <label className="block text-[10px] font-black uppercase tracking-wider text-text-muted">
+                    Plan name
+                    <input
+                      type="text"
+                      value={plan.name || ""}
+                      onChange={(event) => updatePlan(plan.id, { name: event.target.value })}
+                      className="mt-1.5 min-h-10 w-full rounded-xl border border-border bg-card px-3 text-xs font-black text-text outline-none focus:border-accent"
+                    />
+                  </label>
+
+                  <label className="block text-[10px] font-black uppercase tracking-wider text-text-muted">
+                    Badge
+                    <input
+                      type="text"
+                      value={plan.badge || ""}
+                      onChange={(event) => updatePlan(plan.id, { badge: event.target.value })}
+                      className="mt-1.5 min-h-10 w-full rounded-xl border border-border bg-card px-3 text-xs font-bold text-text outline-none focus:border-accent"
+                    />
+                  </label>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <label className="block text-[10px] font-black uppercase tracking-wider text-text-muted">
+                      Monthly
+                      <input
+                        type="text"
+                        value={plan.monthlyPrice || ""}
+                        onChange={(event) => updatePlan(plan.id, { monthlyPrice: event.target.value })}
+                        className="mt-1.5 min-h-10 w-full rounded-xl border border-border bg-card px-3 text-xs font-black text-text outline-none focus:border-accent"
+                      />
+                    </label>
+                    <label className="block text-[10px] font-black uppercase tracking-wider text-text-muted">
+                      Yearly
+                      <input
+                        type="text"
+                        value={plan.yearlyPrice || ""}
+                        onChange={(event) => updatePlan(plan.id, { yearlyPrice: event.target.value })}
+                        className="mt-1.5 min-h-10 w-full rounded-xl border border-border bg-card px-3 text-xs font-black text-text outline-none focus:border-accent"
+                      />
+                    </label>
+                  </div>
+
+                  <label className="block text-[10px] font-black uppercase tracking-wider text-text-muted">
+                    Description
+                    <textarea
+                      value={plan.description || ""}
+                      onChange={(event) => updatePlan(plan.id, { description: event.target.value })}
+                      rows={2}
+                      className="mt-1.5 w-full resize-none rounded-xl border border-border bg-card px-3 py-2 text-xs font-medium text-text outline-none focus:border-accent"
+                    />
+                  </label>
+
+                  <label className="block text-[10px] font-black uppercase tracking-wider text-text-muted">
+                    Features
+                    <textarea
+                      value={(plan.features || plan.monthlyFeatures || []).join("\n")}
+                      onChange={(event) => updatePlanFeatures(plan.id, event.target.value)}
+                      rows={5}
+                      className="mt-1.5 w-full resize-y rounded-xl border border-border bg-card px-3 py-2 text-xs font-medium leading-relaxed text-text outline-none focus:border-accent"
+                    />
+                  </label>
+                </article>
+              ))}
             </div>
           </div>
 
@@ -252,96 +360,64 @@ export default function AdminVoiceSubscription({ accessToken, onNotice }) {
           </div>
 
           {/* Cards Grid */}
-          <div className="mt-8 grid grid-cols-1 gap-4 md:grid-cols-2 lg:max-w-4xl lg:mx-auto">
-            {/* Monthly Plan Card */}
-            <div
-              className={`flex flex-col justify-between rounded-2xl border p-5 transition-all ${
-                previewBilling === "monthly"
-                  ? "border-amber-500/80 bg-card shadow-lg ring-1 ring-amber-500/30"
-                  : "border-border bg-card/60"
-              }`}
-            >
-              <div>
-                <div className="flex items-center justify-between">
-                  <h5 className="text-base font-black text-text">Voice Monthly</h5>
-                  <span className="rounded-full border border-border px-2.5 py-0.5 text-[10px] font-black text-text-muted uppercase">
-                    Flexible
-                  </span>
-                </div>
-                <div className="mt-3 flex items-baseline gap-1">
-                  <span className="font-mono text-3xl font-black text-text">{settings.monthlyPrice}</span>
-                  <span className="text-xs font-bold text-text-muted">{settings.monthlyPeriod}</span>
-                </div>
-                <p className="mt-2 text-xs font-medium text-text-muted">
-                  Billed monthly. Cancel anytime with zero lock-in or cancellation penalties.
-                </p>
+          <div className="mt-8 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+            {plans.map((plan) => {
+              const price = previewBilling === "monthly" ? plan.monthlyPrice : plan.yearlyPrice;
+              const period = previewBilling === "monthly" ? plan.monthlyPeriod : plan.yearlyPeriod;
+              const features = previewBilling === "monthly" ? plan.monthlyFeatures : plan.yearlyFeatures;
+              const isHighlighted = plan.highlighted || (previewBilling === "yearly" && plan.id === "home");
 
-                <div className="mt-4 space-y-2.5 border-t border-border/70 pt-4 text-xs">
-                  {settings.monthlyFeatures.map((feat, i) => (
-                    <div key={i} className="flex items-center gap-2">
-                      <Check size={14} className="shrink-0 text-emerald-500" />
-                      <span className="font-semibold text-text">{feat}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              <div className="mt-6 pt-2">
-                <button
-                  type="button"
-                  className="w-full rounded-xl border border-border bg-background py-3 text-xs font-black text-text hover:border-accent transition"
+              return (
+                <div
+                  key={plan.id}
+                  className={`relative flex min-h-[330px] flex-col justify-between rounded-2xl border p-5 transition-all ${
+                    isHighlighted
+                      ? "border-amber-500/80 bg-card shadow-lg ring-1 ring-amber-500/30"
+                      : "border-border bg-card/60"
+                  }`}
                 >
-                  Activate Monthly Voice
-                </button>
-              </div>
-            </div>
+                  {plan.badge && (
+                    <span className="absolute -top-3 right-4 rounded-full bg-gradient-to-r from-amber-500 to-orange-500 px-3 py-0.5 text-[10px] font-black uppercase tracking-wider text-black shadow-md">
+                      {plan.badge}
+                    </span>
+                  )}
 
-            {/* Yearly Plan Card (Highlighted) */}
-            <div
-              className={`relative flex flex-col justify-between rounded-2xl border p-5 transition-all ${
-                previewBilling === "yearly"
-                  ? "border-amber-500 bg-card shadow-xl ring-2 ring-amber-500/50"
-                  : "border-border bg-card/60"
-              }`}
-            >
-              <div className="absolute -top-3 right-5 rounded-full bg-gradient-to-r from-amber-500 to-orange-500 px-3 py-0.5 text-[10px] font-black uppercase tracking-wider text-black shadow-md">
-                Most Popular
-              </div>
-
-              <div>
-                <div className="flex items-center justify-between">
-                  <h5 className="text-base font-black text-text">Voice Annual Pro</h5>
-                  <span className="rounded-full bg-emerald-500/10 border border-emerald-500/30 px-2.5 py-0.5 text-[10px] font-black text-emerald-500 uppercase">
-                    Best Value
-                  </span>
-                </div>
-                <div className="mt-3 flex items-baseline gap-1">
-                  <span className="font-mono text-3xl font-black text-text">{settings.yearlyPrice}</span>
-                  <span className="text-xs font-bold text-text-muted">{settings.yearlyPeriod}</span>
-                </div>
-                <p className="mt-2 text-xs font-medium text-text-muted">
-                  Includes 2 free months and priority access to neural Sarvam AI processing models.
-                </p>
-
-                <div className="mt-4 space-y-2.5 border-t border-border/70 pt-4 text-xs">
-                  {settings.yearlyFeatures.map((feat, i) => (
-                    <div key={i} className="flex items-center gap-2">
-                      <Check size={14} className="shrink-0 text-emerald-500" />
-                      <span className="font-semibold text-text">{feat}</span>
+                  <div>
+                    <div className="flex items-start justify-between gap-2">
+                      <h5 className="text-base font-black text-text">{plan.name}</h5>
+                      <span className="rounded-full border border-border px-2 py-0.5 text-[9px] font-black uppercase text-text-muted">
+                        {previewBilling}
+                      </span>
                     </div>
-                  ))}
-                </div>
-              </div>
+                    <div className="mt-3 flex flex-wrap items-baseline gap-1">
+                      <span className="font-mono text-2xl font-black text-text">{price}</span>
+                      {period && <span className="text-xs font-bold text-text-muted">{period}</span>}
+                    </div>
+                    <p className="mt-2 text-xs font-medium text-text-muted">{plan.description}</p>
 
-              <div className="mt-6 pt-2">
-                <button
-                  type="button"
-                  className="w-full rounded-xl bg-accent py-3 text-xs font-black text-[var(--btn-text)] shadow-md transition hover:brightness-105"
-                >
-                  Activate Yearly Voice (Save 20%)
-                </button>
-              </div>
-            </div>
+                    <div className="mt-4 space-y-2 border-t border-border/70 pt-4 text-xs">
+                      {features.map((feature, index) => (
+                        <div key={`${plan.id}-${index}`} className="flex items-start gap-2">
+                          <Check size={14} className="mt-0.5 shrink-0 text-emerald-500" />
+                          <span className="font-semibold text-text">{feature}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    className={`mt-6 w-full rounded-xl py-3 text-xs font-black transition ${
+                      isHighlighted
+                        ? "bg-accent text-[var(--btn-text)] shadow-md hover:brightness-105"
+                        : "border border-border bg-background text-text hover:border-accent"
+                    }`}
+                  >
+                    {plan.cta || `Choose ${plan.name}`}
+                  </button>
+                </div>
+              );
+            })}
           </div>
         </div>
       </div>

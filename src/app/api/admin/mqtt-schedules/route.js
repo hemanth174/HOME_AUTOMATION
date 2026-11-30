@@ -4,6 +4,13 @@ import { getMqttControlClient, getMqttControlConfigError } from '@/lib/mqttContr
 
 export const dynamic = 'force-dynamic';
 
+function ownerForAdminEmail(email) {
+  const normalized = (email || '').trim().toLowerCase();
+  if (normalized === 'ramasaiahemanth@gmail.com') return 'hemanth';
+  if (normalized === 'lrvkausthubh@gmail.com') return 'lrv';
+  return null;
+}
+
 function explainSchemaError(error, fallback) {
   const message = error?.message || fallback;
   if (/mqtt_server_schedules|mqtt_schedule_action|mqtt_server_requests|column .*action|column .*approved_by|column .*approved_at/i.test(message)) {
@@ -32,9 +39,12 @@ export async function POST(request) {
   if (!['start', 'stop'].includes(body.action) || !body.scheduledAt || !Number.isFinite(Date.parse(body.scheduledAt)) || (body.action === 'start' && !['lrv', 'hemanth'].includes(body.owner))) {
     return NextResponse.json({ error: 'Choose start or stop, and a valid date and time. A laptop is required for a scheduled start.' }, { status: 400 });
   }
-  const { data, error } = await mqtt.rpc('mqtt_schedule_action', { p_action: body.action, p_owner: body.action === 'start' ? body.owner : null, p_scheduled_at: new Date(body.scheduledAt).toISOString(), p_created_by: auth.user.email || null });
+  const { data, error } = await mqtt.rpc('mqtt_schedule_action', { p_action: body.action, p_owner: body.action === 'start' ? body.owner : null, p_scheduled_at: new Date(body.scheduledAt).toISOString(), p_created_by: auth.user.email || null, p_created_by_owner: ownerForAdminEmail(auth.user.email) });
   if (error) return NextResponse.json({ error: explainSchemaError(error, 'Could not schedule the MQTT action.'), code: 'MQTT_SCHEMA_MIGRATION_REQUIRED' }, { status: 503 });
-  return NextResponse.json({ schedule: data, message: `One-time MQTT ${body.action} request submitted. Waiting for the other admin's approval.` }, { headers: { 'Cache-Control': 'no-store' } });
+  const message = data?.status === 'pending_approval'
+    ? `One-time MQTT ${body.action} request created. The target server owner must approve it.`
+    : `One-time MQTT ${body.action} scheduled. No second-admin approval is required for your own server.`;
+  return NextResponse.json({ schedule: data, message }, { headers: { 'Cache-Control': 'no-store' } });
 }
 
 export async function DELETE(request) {

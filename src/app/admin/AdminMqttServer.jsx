@@ -13,11 +13,18 @@ function localTime(value) {
 
 const LOGS_SITE_URL = 'https://vikatech-server-logs.vercel.app/';
 
+function ownerForAdminEmail(email) {
+  const normalized = (email || '').trim().toLowerCase();
+  if (normalized === 'ramasaiahemanth@gmail.com') return 'hemanth';
+  if (normalized === 'lrvkausthubh@gmail.com') return 'lrv';
+  return null;
+}
+
 export default function AdminMqttServer({ accessToken = "", adminEmail = "" }) {
   const [snapshot, setSnapshot] = useState(null);
   const [schedules, setSchedules] = useState([]);
   const [scheduleAction, setScheduleAction] = useState("start");
-  const [scheduleOwner, setScheduleOwner] = useState("hemanth");
+  const [scheduleOwner, setScheduleOwner] = useState(() => ownerForAdminEmail(adminEmail) || "hemanth");
   const [scheduleDate, setScheduleDate] = useState(() => new Date().toLocaleDateString("en-CA"));
   const [scheduleTime, setScheduleTime] = useState(() => { const now = new Date(); return `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`; });
   const [busy, setBusy] = useState("");
@@ -113,7 +120,7 @@ export default function AdminMqttServer({ accessToken = "", adminEmail = "" }) {
       const response = await fetch("/api/admin/mqtt-schedules", { method: "POST", headers: { ...headers, "Content-Type": "application/json" }, body: JSON.stringify({ action: scheduleAction, owner: scheduleAction === "start" ? scheduleOwner : null, scheduledAt: scheduledAt.toISOString() }) });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Could not schedule the MQTT action.");
-      showAdminToast(`${data.message}${scheduleAction === "start" ? ` It runs only if ${scheduleOwner}’s laptop controller is online at that time.` : " Any online controller can deliver the stop request."}`, 'success');
+      showAdminToast(`${data.message}${scheduleAction === "start" ? ` It runs only if ${scheduleOwner}’s laptop controller is online at that time.` : " It runs when the target owner’s controller is online."}`, 'success');
       await loadSchedules();
     } catch (scheduleError) { showAdminToast(scheduleError.message || "Could not schedule the MQTT action.", 'error'); }
     finally { setBusy(""); }
@@ -134,8 +141,12 @@ export default function AdminMqttServer({ accessToken = "", adminEmail = "" }) {
   const requests = snapshot?.requests || [];
   const pendingStartRequest = requests.find((request) => request.action === "start");
   const pendingStopRequest = requests.find((request) => request.action === "stop");
+  const pendingDirectRequest = requests.find((request) => !request.schedule_id);
   const activeLease = Boolean(state?.is_mqtt_on && state?.lease_until && new Date(state.lease_until).getTime() > Date.now());
+  const currentAdminOwner = ownerForAdminEmail(adminEmail);
+  const currentAdminOwnsServer = Boolean(currentAdminOwner && currentAdminOwner === state?.owner_name && state?.desired_run);
   const waitingForApprovedStart = Boolean(state?.desired_run && !activeLease);
+  const approvalPending = Boolean(pendingStartRequest || (pendingStopRequest && !waitingForApprovedStart));
   const serverLabel = activeLease
     ? state?.server_started_at ? "Server is running" : "Docker stack is starting"
     : pendingStartRequest ? "Waiting for start approval"
@@ -149,7 +160,7 @@ export default function AdminMqttServer({ accessToken = "", adminEmail = "" }) {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h2 id="mqtt-server-heading" className="text-xl font-black tracking-tight text-text sm:text-2xl">MQTT server</h2>
-          <p className="mt-1 max-w-2xl text-xs leading-5 text-text-muted">One laptop holds the database lease at a time. A start request only works while its background controller and Docker are available.</p>
+          <p className="mt-1 max-w-2xl text-xs leading-5 text-text-muted">One laptop holds the database lease at a time. The current owner can stop its own server; another admin needs the owner’s approval to stop it.</p>
         </div>
         <div className="flex flex-wrap gap-2 self-start sm:self-auto">
           <a href={LOGS_SITE_URL} target="_blank" rel="noreferrer" className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-accent/40 bg-accent/10 px-3 text-xs font-black text-accent hover:bg-accent/15">
@@ -176,10 +187,10 @@ export default function AdminMqttServer({ accessToken = "", adminEmail = "" }) {
                   <span className={`flex h-11 w-11 items-center justify-center rounded-xl border ${activeLease ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-500" : "border-border bg-card-alt text-text-muted"}`}><Radio size={20} /></span>
                   <div>
                     <h3 className="text-base font-black text-text">{serverLabel}</h3>
-                    <p className="mt-0.5 text-[11px] font-semibold text-text-muted">{activeLease ? `Owned by ${state.owner_name}` : pendingStartRequest || pendingStopRequest ? "The other admin must approve this request before the controller can act." : waitingForApprovedStart ? state.requested_owner ? `Approved for ${state.requested_owner}; waiting for that laptop controller.` : "Start is enabled; waiting for an online laptop controller." : "Start it here or schedule the next action."}</p>
+                    <p className="mt-0.5 text-[11px] font-semibold text-text-muted">{activeLease ? `Owned by ${state.owner_name}` : pendingStartRequest ? "The other admin must approve the start before the controller can act." : waitingForApprovedStart ? state.requested_owner ? `Approved for ${state.requested_owner}; waiting for that laptop controller.` : "Start is enabled; waiting for an online laptop controller." : pendingStopRequest ? "The current owner must approve this stop request." : "Start it here or schedule the next action."}</p>
                   </div>
                 </div>
-                <span className={`rounded-full border px-2.5 py-1 text-[10px] font-black ${activeLease ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-300" : pendingStartRequest || pendingStopRequest ? "border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-300" : "border-border bg-background text-text-muted"}`}>{activeLease ? (state?.server_started_at ? "RUNNING" : "STARTING") : pendingStartRequest || pendingStopRequest ? "WAITING APPROVAL" : waitingForApprovedStart ? "APPROVED" : "OFFLINE"}</span>
+                <span className={`rounded-full border px-2.5 py-1 text-[10px] font-black ${activeLease ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-300" : approvalPending ? "border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-300" : "border-border bg-background text-text-muted"}`}>{activeLease ? (state?.server_started_at ? "RUNNING" : "STARTING") : pendingStartRequest ? "WAITING APPROVAL" : waitingForApprovedStart ? "APPROVED" : pendingStopRequest ? "WAITING APPROVAL" : "OFFLINE"}</span>
               </div>
 
               <dl className="mt-5 grid gap-x-6 gap-y-4 border-t border-border pt-4 sm:grid-cols-2">
@@ -201,11 +212,11 @@ export default function AdminMqttServer({ accessToken = "", adminEmail = "" }) {
 
             <div className="rounded-2xl border border-border bg-card p-4 sm:p-5">
               <h3 className="text-sm font-black text-text">Start or stop the server</h3>
-              <p className="mt-1 text-xs leading-5 text-text-muted">Every start and stop request waits for the other admin’s approval before changing the shared server state.</p>
+              <p className="mt-1 text-xs leading-5 text-text-muted">Starting your own laptop and stopping your own server happen immediately. Actions targeting the other admin’s laptop wait for that owner.</p>
               <div className="mt-4 grid gap-2">
-                <button type="button" onClick={() => void act("start", "hemanth")} disabled={Boolean(busy) || activeLease || Boolean(state?.desired_run) || Boolean(requests.length) || !snapshot?.configured} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-accent px-4 text-xs font-black text-[var(--btn-text)] shadow-sm hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50"><Play size={14} />{busy === "start-hemanth" ? "Requesting…" : "Start on Hemanth’s laptop"}</button>
-                <button type="button" onClick={() => void act("start", "lrv")} disabled={Boolean(busy) || activeLease || Boolean(state?.desired_run) || Boolean(requests.length) || !snapshot?.configured} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-border bg-background px-4 text-xs font-black text-text hover:border-accent/60 disabled:cursor-not-allowed disabled:opacity-50"><Play size={14} />{busy === "start-lrv" ? "Requesting…" : "Start on LRV’s laptop"}</button>
-                <button type="button" onClick={() => void act("stop")} disabled={Boolean(busy) || Boolean(requests.length) || (!activeLease && !state?.desired_run)} className="mt-1 inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-red-500/30 bg-red-500/5 px-4 text-xs font-black text-red-600 hover:bg-red-500/10 disabled:cursor-not-allowed disabled:opacity-50 dark:text-red-300"><Square size={13} />{busy === "stop" ? "Requesting…" : pendingStopRequest ? "Stop approval pending" : "Request server stop"}</button>
+                <button type="button" onClick={() => void act("start", "hemanth")} disabled={Boolean(busy) || activeLease || Boolean(state?.desired_run) || Boolean(pendingDirectRequest) || !snapshot?.configured} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-accent px-4 text-xs font-black text-[var(--btn-text)] shadow-sm hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50"><Play size={14} />{busy === "start-hemanth" ? "Starting…" : currentAdminOwner === "hemanth" ? "Start my MQTT server" : "Request start on Hemanth’s laptop"}</button>
+                <button type="button" onClick={() => void act("start", "lrv")} disabled={Boolean(busy) || activeLease || Boolean(state?.desired_run) || Boolean(pendingDirectRequest) || !snapshot?.configured} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-border bg-background px-4 text-xs font-black text-text hover:border-accent/60 disabled:cursor-not-allowed disabled:opacity-50"><Play size={14} />{busy === "start-lrv" ? "Starting…" : currentAdminOwner === "lrv" ? "Start my MQTT server" : "Request start on LRV’s laptop"}</button>
+                <button type="button" onClick={() => void act("stop")} disabled={Boolean(busy) || (!currentAdminOwnsServer && Boolean(pendingStopRequest)) || (!activeLease && !state?.desired_run)} className="mt-1 inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-red-500/30 bg-red-500/5 px-4 text-xs font-black text-red-600 hover:bg-red-500/10 disabled:cursor-not-allowed disabled:opacity-50 dark:text-red-300"><Square size={13} />{busy === "stop" ? "Stopping…" : currentAdminOwnsServer ? "Stop my MQTT server" : pendingStopRequest ? "Stop approval pending" : "Request server stop"}</button>
               </div>
               <p className="mt-4 flex items-start gap-2 text-[10px] font-medium leading-4 text-text-muted"><Clock3 size={13} className="mt-0.5 shrink-0" />The owner renews its lease every few seconds. If that laptop or its internet connection fails, the other controller waits for the lease to expire before taking over.</p>
             </div>
@@ -215,7 +226,7 @@ export default function AdminMqttServer({ accessToken = "", adminEmail = "" }) {
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h3 className="text-sm font-black text-text">Approval requests</h3>
-                <p className="mt-1 text-xs leading-5 text-text-muted">A different admin must approve each start, stop, or scheduled action.</p>
+                <p className="mt-1 text-xs leading-5 text-text-muted">Your own start and stop are direct. Actions targeting the other admin’s server wait for that owner. Own schedules are automatic too.</p>
               </div>
               <span className="rounded-full border border-amber-500/30 px-2 py-1 text-[10px] font-black text-amber-600 dark:text-amber-300">{requests.length} pending</span>
             </div>
@@ -229,13 +240,13 @@ export default function AdminMqttServer({ accessToken = "", adminEmail = "" }) {
           <section className="grid gap-4 lg:grid-cols-[minmax(280px,.75fr)_minmax(0,1.25fr)]">
             <form onSubmit={scheduleStart} className="rounded-2xl border border-border bg-card p-4 sm:p-5">
               <div className="flex items-center gap-2"><Clock3 size={16} className="text-accent" /><h3 className="text-sm font-black text-text">Schedule a one-time action</h3></div>
-              <p className="mt-1 text-xs leading-5 text-text-muted">Both scheduled starts and stops require the other admin’s approval before they become active.</p>
+              <p className="mt-1 text-xs leading-5 text-text-muted">A schedule for your own server is active immediately. If it targets the other admin’s server, that owner must approve it.</p>
               <label className="mt-4 block text-[10px] font-black uppercase tracking-wider text-text-muted" htmlFor="mqtt-schedule-action">Action</label>
               <AppSelect id="mqtt-schedule-action" value={scheduleAction} onChange={(event) => setScheduleAction(event.target.value)} className="mt-1.5 min-h-10 w-full rounded-xl border border-border bg-background px-3 text-xs font-bold text-text outline-none focus:border-accent"><option value="start">Start MQTT server</option><option value="stop">Stop MQTT server</option></AppSelect>
-              {scheduleAction === "start" ? <><label className="mt-4 block text-[10px] font-black uppercase tracking-wider text-text-muted" htmlFor="mqtt-schedule-owner">Laptop to start</label><AppSelect id="mqtt-schedule-owner" value={scheduleOwner} onChange={(event) => setScheduleOwner(event.target.value)} className="mt-1.5 min-h-10 w-full rounded-xl border border-border bg-background px-3 text-xs font-bold text-text outline-none focus:border-accent"><option value="hemanth">Hemanth’s laptop</option><option value="lrv">LRV’s laptop</option></AppSelect></> : <p className="mt-4 rounded-xl border border-border bg-background p-3 text-[11px] font-semibold leading-5 text-text-muted">Any online controller can deliver the approved stop request to the current MQTT owner.</p>}
+              {scheduleAction === "start" ? <><label className="mt-4 block text-[10px] font-black uppercase tracking-wider text-text-muted" htmlFor="mqtt-schedule-owner">Laptop to start</label><AppSelect id="mqtt-schedule-owner" value={scheduleOwner} onChange={(event) => setScheduleOwner(event.target.value)} className="mt-1.5 min-h-10 w-full rounded-xl border border-border bg-background px-3 text-xs font-bold text-text outline-none focus:border-accent"><option value="hemanth">Hemanth’s laptop</option><option value="lrv">LRV’s laptop</option></AppSelect></> : <p className="mt-4 rounded-xl border border-border bg-background p-3 text-[11px] font-semibold leading-5 text-text-muted">The schedule runs when the target owner’s controller is online. A stop targeting your friend’s server needs their approval.</p>}
               <div className="mt-3 grid grid-cols-2 gap-3">
-                <div><label className="block text-[10px] font-black uppercase tracking-wider text-text-muted" htmlFor="mqtt-schedule-date">Date</label><input id="mqtt-schedule-date" type="date" value={scheduleDate} onChange={(event) => setScheduleDate(event.target.value)} required className="mt-1.5 min-h-10 w-full rounded-xl border border-border bg-background px-3 text-xs font-bold text-text outline-none focus:border-accent" /></div>
-                <div><label className="block text-[10px] font-black uppercase tracking-wider text-text-muted" htmlFor="mqtt-schedule-time">Time</label><input id="mqtt-schedule-time" type="time" value={scheduleTime} onChange={(event) => setScheduleTime(event.target.value)} required className="mt-1.5 min-h-10 w-full rounded-xl border border-border bg-background px-3 text-xs font-bold text-text outline-none focus:border-accent" /></div>
+                <div><label className="block text-[10px] font-black uppercase tracking-wider text-text-muted" htmlFor="mqtt-schedule-date">Date</label><input id="mqtt-schedule-date" type="date" value={scheduleDate} onChange={(event) => setScheduleDate(event.target.value)} required className="admin-date-input mt-1.5 min-h-10 w-full rounded-xl border border-border bg-background px-3 text-xs font-bold text-text outline-none focus:border-accent" /></div>
+                <div><label className="block text-[10px] font-black uppercase tracking-wider text-text-muted" htmlFor="mqtt-schedule-time">Time</label><input id="mqtt-schedule-time" type="time" value={scheduleTime} onChange={(event) => setScheduleTime(event.target.value)} required className="admin-time-input mt-1.5 min-h-10 w-full rounded-xl border border-border bg-background px-3 text-xs font-bold text-text outline-none focus:border-accent" /></div>
               </div>
               <button type="submit" disabled={Boolean(busy)} className="mt-4 inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl border border-accent/40 bg-accent/10 px-4 text-xs font-black text-accent hover:bg-accent/15 disabled:opacity-50"><Clock3 size={14} />{busy === "schedule" ? "Saving…" : `Save scheduled ${scheduleAction}`}</button>
               <p className="mt-3 text-[10px] font-medium leading-4 text-text-muted">If the required controller is offline when the time arrives, the schedule is marked missed and does not run later.</p>

@@ -301,6 +301,22 @@ html[data-theme="dark"] body.pg-shell {
     --bg-header: rgba(0, 0, 0, 0.92);
 }
 
+/* Keep native date/time picker indicators readable on both theme surfaces. */
+input.admin-date-input,
+input.admin-time-input {
+    accent-color: var(--accent);
+}
+
+html[data-theme="dark"] input.admin-date-input,
+html[data-theme="dark"] input.admin-time-input {
+    color-scheme: dark;
+}
+
+html[data-theme="light"] input.admin-date-input,
+html[data-theme="light"] input.admin-time-input {
+    color-scheme: light;
+}
+
 /* -------- Mobile monochrome theme --------
    body.m-shell is applied below 1024px. Neutral ink/surface tokens keep
    mobile monochrome in both themes. Desktop (.pg-shell) untouched. */
