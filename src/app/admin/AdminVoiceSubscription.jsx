@@ -214,11 +214,12 @@ export default function AdminVoiceSubscription({ accessToken, onNotice }) {
                     <button
                       type="button"
                       role="switch"
+                      aria-label={`${plan.active ? "Deactivate" : "Activate"} ${plan.name}`}
                       aria-checked={plan.active}
                       onClick={() => updatePlan(plan.id, { active: !plan.active })}
                       className={`rounded-full border px-2.5 py-1 text-[10px] font-black transition ${plan.active ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-500" : "border-border bg-card text-text-muted"}`}
                     >
-                      {plan.active ? "Active" : "Coming Soon"}
+                      {plan.active ? "Deactivate plan" : "Activate plan"}
                     </button>
                   </div>
 

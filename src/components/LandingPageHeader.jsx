@@ -14,8 +14,6 @@ export default function LandingPageHeader({
   handleScroll,
   navItems,
   router,
-  onInstallClick,
-  appInstalled,
 }) {
   const mobileNavRef = useRef(null);
 
@@ -96,21 +94,16 @@ export default function LandingPageHeader({
           >
             Our Journey
           </button>
+          <button
+            onClick={() => handleScroll("downloads")}
+            className="inline-flex items-center gap-1.5 rounded-full border border-lp-primary-container/50 px-3 py-2 font-label-caps text-[10px] font-bold text-lp-primary-container transition-colors hover:bg-lp-primary-container/10"
+          >
+            <Download size={13} aria-hidden="true" />
+            Get the app
+          </button>
         </nav>
         <div className="flex shrink-0 items-center gap-2.5 sm:gap-3 md:gap-4">
           <ThemeToggle size={14} className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full border border-lp-outline-variant text-lp-on-surface-variant transition-colors hover:bg-lp-primary-container/10 hover:text-lp-primary disabled:cursor-wait disabled:opacity-70 sm:h-9 sm:w-9" />
-          {!appInstalled && (
-            <button
-              type="button"
-              onClick={onInstallClick}
-              title="Install VikaTech app"
-              aria-label="Install VikaTech app"
-              className="inline-flex h-8 w-8 shrink-0 items-center justify-center gap-1.5 rounded-full border border-lp-primary-container/40 text-lp-primary transition-colors hover:bg-lp-primary-container/10 sm:h-9 sm:w-9 md:h-11 md:w-auto md:px-3"
-            >
-              <Download size={14} aria-hidden="true" />
-              <span className="hidden text-[11px] font-bold md:inline">Install App</span>
-            </button>
-          )}
           <button
             ref={cartRef}
             onClick={() => router.push("/contact-sales")}

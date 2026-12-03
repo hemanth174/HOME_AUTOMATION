@@ -1,0 +1,57 @@
+{
+  "name": "vikatech-desktop",
+  "productName": "VikaTech",
+  "version": "1.0.8",
+  "description": "The VikaTech smart-home web experience as a focused Windows desktop app.",
+  "private": true,
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "start:kiosk": "electron . --kiosk",
+    "build:portable": "electron-builder --win portable --publish never",
+    "build:installer": "electron-builder --win nsis --publish never",
+    "build": "npm run build:installer"
+  },
+  "devDependencies": {
+    "electron": "^39.0.0",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "com.vikatech.desktop",
+    "productName": "VikaTech",
+    "artifactName": "VikaTech-Setup-${version}.${ext}",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "main.cjs",
+      "preload.cjs",
+      "README.md",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "../public/icon-512.png",
+        "to": "vikatech-icon.png"
+      }
+    ],
+    "asar": true,
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": ["x64"]
+        }
+      ],
+      "icon": "../public/icon-512.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "VikaTech"
+    }
+  }
+}

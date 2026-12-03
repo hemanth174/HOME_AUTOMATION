@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import { isAdminEmail } from '@/lib/adminEmails';
@@ -69,6 +69,18 @@ export default function LoginPage() {
   const [success, setSuccess] = useState('');
   const [loading, setLoading] = useState(false);
   const [showPass, setShowPass] = useState(false);
+  const [oauthProvider, setOauthProvider] = useState(null);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const unsubscribe = window.vikatechDesktop?.onOAuthStatus?.(({ status, message }) => {
+      setOauthProvider(null);
+      if (status === 'failed') {
+        setError(message || 'Could not open the sign-in provider. Please try again.');
+      }
+    });
+    return typeof unsubscribe === 'function' ? unsubscribe : undefined;
+  }, []);
 
   // Security questions lock & recovery override states
   const [failedAttempts, setFailedAttempts] = useState(0);
@@ -188,44 +200,29 @@ export default function LoginPage() {
     }
   };
 
-  const handleGoogleSignIn = async () => {
+  const startOAuth = async (provider, options = {}) => {
+    setError('');
+    setSuccess('');
     markOAuthStarted();
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider: 'google',
-      options: { redirectTo: getAuthRedirectUrl() }
-    });
-    if (error) {
+    setOauthProvider(provider);
+    try {
+      const { error } = await supabase.auth.signInWithOAuth({ provider, options });
+      if (error) throw error;
+    } catch (err) {
       clearOAuthStarted();
-      setError(error.message);
+      setOauthProvider(null);
+      setError(err.message);
     }
   };
 
-  const handleGithubSignIn = async () => {
-    markOAuthStarted();
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider: 'github',
-      options: { redirectTo: getAuthRedirectUrl() }
-    });
-    if (error) {
-      clearOAuthStarted();
-      setError(error.message);
-    }
-  };
+  const handleGoogleSignIn = () => startOAuth('google', { redirectTo: getAuthRedirectUrl() });
 
-  const handleMicrosoftSignIn = async () => {
-    markOAuthStarted();
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider: 'azure',
-      options: {
-        scopes: 'email',
-        redirectTo: getAuthRedirectUrl()
-      }
-    });
-    if (error) {
-      clearOAuthStarted();
-      setError(error.message);
-    }
-  };
+  const handleGithubSignIn = () => startOAuth('github', { redirectTo: getAuthRedirectUrl() });
+
+  const handleMicrosoftSignIn = () => startOAuth('azure', {
+    scopes: 'email',
+    redirectTo: getAuthRedirectUrl(),
+  });
 
   const handleForgotSubmitEmail = async (e) => {
     e.preventDefault();
@@ -353,6 +350,7 @@ export default function LoginPage() {
   };
 
   const switchView = (newView) => {
+    setOauthProvider(null);
     setView(newView);
     setError('');
     setSuccess('');
@@ -451,7 +449,7 @@ export default function LoginPage() {
           {view === 'forgot-questions' && 'Answer security questions'}
         </p>
 
-        {view === 'login' && <LoginForm email={email} setEmail={setEmail} password={password} setPassword={setPassword} showPass={showPass} setShowPass={setShowPass} loading={loading} handleLogin={handleLogin} handleGoogleSignIn={handleGoogleSignIn} handleGithubSignIn={handleGithubSignIn} handleMicrosoftSignIn={handleMicrosoftSignIn} switchView={switchView} />}
+        {view === 'login' && <LoginForm email={email} setEmail={setEmail} password={password} setPassword={setPassword} showPass={showPass} setShowPass={setShowPass} loading={loading} oauthProvider={oauthProvider} handleLogin={handleLogin} handleGoogleSignIn={handleGoogleSignIn} handleGithubSignIn={handleGithubSignIn} handleMicrosoftSignIn={handleMicrosoftSignIn} switchView={switchView} />}
 
         {view === 'signup' && (
           <SignupForm
