@@ -6,6 +6,7 @@ import Toast from '@/components/Toast';
 import Loader from '@/components/Loader';
 import Link from 'next/link';
 import { X, KeyRound } from 'lucide-react';
+import { markDeviceLoggedOut } from '@/lib/deviceSession';
 
 export default function ProfilePage() {
   const [user, setUser] = useState(null);
@@ -68,7 +69,8 @@ export default function ProfilePage() {
   }, []);
 
   const handleLogout = async () => {
-    await supabase.auth.signOut();
+    await markDeviceLoggedOut().catch(() => {});
+    await supabase.auth.signOut({ scope: 'local' });
     window.location.href = '/login';
   };
 

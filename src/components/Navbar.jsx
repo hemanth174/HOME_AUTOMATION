@@ -40,6 +40,7 @@ import FeatureNotificationBell from "./NavbarNotifications";
 import { BoardSignalIcon, WifiSignalIcon } from "./NavbarStatusIcons";
 import NavbarMobileMenu from "./NavbarMobileMenu";
 import NavbarSidebar from "./NavbarSidebar";
+import { markDeviceLoggedOut } from "@/lib/deviceSession";
 
 const normalizeRssi = (value) => {
   if (value === null || value === undefined || value === "" || typeof value === "boolean") {
@@ -541,7 +542,8 @@ export default function Navbar() {
   };
   const handleLogout = async () => {
     await unsubscribePushSubscription();
-    await supabase.auth.signOut();
+    await markDeviceLoggedOut().catch(() => {});
+    await supabase.auth.signOut({ scope: "local" });
     window.location.href = "/login";
   };
   const cleanPath =

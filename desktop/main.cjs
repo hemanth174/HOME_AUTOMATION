@@ -11,6 +11,7 @@ const {
   Tray,
 } = require('electron');
 const https = require('node:https');
+const { spawn } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 const { URL } = require('node:url');
@@ -32,6 +33,7 @@ if (!appLock) {
 let mainWindow = null;
 let authWindow = null;
 let tray = null;
+let updateDownloadInFlight = false;
 let updateTimer = null;
 let updateCheckInFlight = false;
 let lastNotifiedUpdate = null;
@@ -710,11 +712,157 @@ function showUpdateToast(update) {
 
   const notification = new Notification({
     title: `${APP_NAME} update available`,
-    body: `${update.name} (${update.version}) is ready. Click to download it.`,
+    body: `${update.name} (${update.version}) is ready. Click to install it.`,
     icon: iconPath(),
   });
-  notification.on('click', () => shell.openExternal(update.downloadUrl).catch(() => {}));
+  notification.on('click', () => downloadAndInstallUpdate(update, { confirm: true }).catch(() => {}));
   notification.show();
+}
+
+function downloadFile(url, destination, redirectCount = 0) {
+  return new Promise((resolve, reject) => {
+    const target = safeUrl(url);
+    if (!target || target.protocol !== 'https:') {
+      reject(new Error('The update download URL must use HTTPS.'));
+      return;
+    }
+
+    const request = https.get(target, {
+      headers: {
+        Accept: 'application/octet-stream',
+        'User-Agent': `${APP_NAME}/${app.getVersion()}`,
+      },
+    }, (response) => {
+      const statusCode = response.statusCode || 0;
+      const location = response.headers.location;
+      if (statusCode >= 300 && statusCode < 400 && location && redirectCount < 5) {
+        response.resume();
+        downloadFile(new URL(location, target).toString(), destination, redirectCount + 1).then(resolve, reject);
+        return;
+      }
+      if (statusCode < 200 || statusCode >= 300) {
+        response.resume();
+        reject(new Error(`Update download returned HTTP ${statusCode}.`));
+        return;
+      }
+
+      const file = fs.createWriteStream(destination);
+      const fail = (error) => {
+        file.destroy();
+        fs.rm(destination, { force: true }, () => {});
+        reject(error);
+      };
+      response.on('error', fail);
+      file.on('error', fail);
+      file.on('finish', () => file.close(() => resolve(destination)));
+      response.pipe(file);
+    });
+
+    request.setTimeout(120000, () => request.destroy(new Error('Update download timed out.')));
+    request.on('error', reject);
+  });
+}
+
+function quoteCmd(value) {
+  return `"${String(value).replace(/"/g, '""')}"`;
+}
+
+function updateInstallerPath(update) {
+  const fileName = `VikaTech-update-${update.version.replace(/[^a-z0-9.-]/gi, '_')}.exe`;
+  return path.join(app.getPath('temp'), fileName);
+}
+
+function hasCompleteUpdateInstaller(installerPath) {
+  try {
+    const stats = fs.statSync(installerPath);
+    return stats.isFile() && stats.size > 1024 * 1024;
+  } catch {
+    return false;
+  }
+}
+
+function scheduleInstallerInstall(installerPath) {
+  if (process.platform !== 'win32') {
+    shell.openPath(installerPath).catch(() => {});
+    return;
+  }
+
+  const scriptPath = path.join(app.getPath('temp'), `vikatech-update-${Date.now()}.cmd`);
+  const appPath = process.execPath;
+  const script = [
+    '@echo off',
+    'timeout /t 2 /nobreak >nul',
+    `start /wait "" ${quoteCmd(installerPath)} /S`,
+    `del /q ${quoteCmd(installerPath)}`,
+    `start "" ${quoteCmd(appPath)}`,
+    'del "%~f0"',
+  ].join('\r\n');
+  fs.writeFileSync(scriptPath, script, 'utf8');
+  const updater = spawn(process.env.ComSpec || 'cmd.exe', ['/d', '/c', quoteCmd(scriptPath)], {
+    detached: true,
+    stdio: 'ignore',
+    windowsHide: true,
+  });
+  updater.unref();
+  isQuitting = true;
+  app.quit();
+}
+
+async function downloadAndInstallUpdate(update, { confirm = true } = {}) {
+  if (updateDownloadInFlight) return;
+  if (!update?.downloadUrl) return;
+  updateDownloadInFlight = true;
+
+  try {
+    if (confirm) {
+      const result = await dialog.showMessageBox(mainWindow, {
+        type: 'info',
+        title: `${APP_NAME} update available`,
+        message: `${update.name} (${update.version}) is available.`,
+        detail: 'VikaTech will download the update privately, close, install it, and reopen automatically.',
+        buttons: ['Download and install', 'Later'],
+        defaultId: 0,
+        cancelId: 1,
+      });
+      if (result.response !== 0) return;
+    }
+
+    const installerPath = updateInstallerPath(update);
+    const alreadyDownloaded = hasCompleteUpdateInstaller(installerPath);
+
+    if (!alreadyDownloaded && Notification.isSupported()) {
+      new Notification({
+        title: `${APP_NAME} update`,
+        body: `Downloading ${update.version} in the background…`,
+        icon: iconPath(),
+      }).show();
+    }
+
+    if (!alreadyDownloaded) {
+      await downloadFile(update.downloadUrl, installerPath);
+    }
+
+    const result = await dialog.showMessageBox(mainWindow, {
+      type: 'info',
+      title: `${APP_NAME} update ready`,
+      message: alreadyDownloaded ? `${update.name} is ready to install.` : `${update.name} has been downloaded.`,
+      detail: 'VikaTech will close briefly, install the update, and reopen automatically. The temporary installer is removed after installation.',
+      buttons: ['Install now', 'Later'],
+      defaultId: 0,
+      cancelId: 1,
+    });
+    if (result.response === 0) scheduleInstallerInstall(installerPath);
+  } catch (error) {
+    dialog.showMessageBox(mainWindow, {
+      type: 'warning',
+      title: `${APP_NAME} update failed`,
+      message: 'The update could not be installed automatically.',
+      detail: error.message || 'Check your internet connection and try again.',
+      buttons: ['OK'],
+    }).catch(() => {});
+  } finally {
+    updateDownloadInFlight = false;
+  }
 }
 
 async function checkForUpdates(interactive = false) {
@@ -754,16 +902,7 @@ async function checkForUpdates(interactive = false) {
       return;
     }
 
-    const result = await dialog.showMessageBox(mainWindow, {
-      type: 'info',
-      title: `${APP_NAME} update available`,
-      message: `${update.name} (${update.version}) is available.`,
-      detail: 'Download the new installer, close VikaTech, and run the installer to update.',
-      buttons: ['Download update', 'Later'],
-      defaultId: 0,
-      cancelId: 1,
-    });
-    if (result.response === 0) shell.openExternal(update.downloadUrl).catch(() => {});
+    await downloadAndInstallUpdate(update, { confirm: true });
   } catch (error) {
     if (interactive) {
       dialog.showMessageBox(mainWindow, {

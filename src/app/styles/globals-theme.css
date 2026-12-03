@@ -82,6 +82,22 @@
     --gold-glow: 0 0 12px rgba(255, 255, 255, 0.15);
     --btn-text: #09090b;
 
+    /* Device approval surface — intentionally opaque for a clear modal. */
+    --device-approval-backdrop: #121212;
+    --device-approval-surface-start: #4b3c0a;
+    --device-approval-surface-mid: #30260b;
+    --device-approval-surface-end: #1d1d20;
+    --device-approval-border: #e0b83f;
+    --device-approval-icon-bg: #6f5812;
+    --device-approval-icon-text: #ffe58a;
+    --device-approval-note-bg: #3f320b;
+    --device-approval-note-border: #d5aa31;
+    --device-approval-note-text: #ffe8a6;
+    --device-approval-button-bg: #e0b83f;
+    --device-approval-button-hover: #f0ca55;
+    --device-approval-button-text: #211a05;
+    --device-approval-shadow: #30260b;
+
     /* Landing Page variables matching Dark Mode */
     --lp-bg: #18181b;
     --lp-surface: #18181b;
@@ -122,6 +138,22 @@
     --header-blur: blur(18px);
     --gold-glow: none;
     --btn-text: #ffffff;
+
+    /* Device approval surface — intentionally opaque for a clear modal. */
+    --device-approval-backdrop: #e9e9e4;
+    --device-approval-surface-start: #fff0a6;
+    --device-approval-surface-mid: #fff8d6;
+    --device-approval-surface-end: #ffffff;
+    --device-approval-border: #c48d00;
+    --device-approval-icon-bg: #ffdc63;
+    --device-approval-icon-text: #644500;
+    --device-approval-note-bg: #fff0b1;
+    --device-approval-note-border: #d5a019;
+    --device-approval-note-text: #644500;
+    --device-approval-button-bg: #d39a00;
+    --device-approval-button-hover: #b98100;
+    --device-approval-button-text: #ffffff;
+    --device-approval-shadow: #cdb25f;
 
     /* Landing Page variables matching Light Mode */
     --lp-bg: #fafafa;

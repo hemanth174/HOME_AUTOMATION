@@ -14,6 +14,7 @@ import DashboardGuidance from './DashboardGuidance';
 import useLocalConnection from '@/hooks/useLocalConnection';
 import { checkInternet } from '@/lib/netCheck';
 import { isAdminEmail } from '@/lib/adminEmails';
+import { registerCurrentDevice } from '@/lib/deviceSession';
 
 const OAUTH_FLAG_KEY = 'vt_oauth_started';
 const LOCAL_FALLBACK_KEY = 'vt_local_fallback';
@@ -33,7 +34,7 @@ export default function MainLayoutWrapper({ children, className = "" }) {
   const pathname = usePathname();
   const router = useRouter();
   const cleanPath = (pathname || '').split('?')[0].split('#')[0].toLowerCase().replace(/\/$/, '') || '/';
-  const VALID_ROUTES = ['/', '/local', '/login', '/pending', '/denied', '/presets', '/boards', '/schedules', '/alarms', '/analytics', '/logs', '/trash', '/support', '/profile', '/settings', '/faq', '/terms', '/privacy-policy', '/terms-of-service', '/partner-program', '/contact-sales', '/admin'];
+  const VALID_ROUTES = ['/', '/local', '/login', '/pending', '/device-pending', '/denied', '/presets', '/boards', '/schedules', '/alarms', '/analytics', '/logs', '/trash', '/support', '/profile', '/settings', '/faq', '/terms', '/privacy-policy', '/terms-of-service', '/partner-program', '/contact-sales', '/admin'];
   const PUBLIC_ROUTES = ['/privacy-policy', '/terms-of-service', '/partner-program', '/contact-sales'];
   const isTrackPage = cleanPath.startsWith('/track/');
   const isAdminDeviceRoute = cleanPath.startsWith('/admin/devices/') && cleanPath.endsWith('/update') && cleanPath.split('/').length === 5;
@@ -41,9 +42,11 @@ export default function MainLayoutWrapper({ children, className = "" }) {
   const is404Page = !VALID_ROUTES.includes(cleanPath) && !isTrackPage && !isAdminDeviceRoute;
   const isLoginPage = cleanPath === '/login';
   const isPendingPage = cleanPath === '/pending';
+  const isDevicePendingPage = cleanPath === '/device-pending';
   const isDeniedPage = cleanPath === '/denied';
   const [user, setUser] = useState(null);
   const [access, setAccess] = useState('checking');
+  const [deviceAccess, setDeviceAccess] = useState('checking');
   const [accessPath, setAccessPath] = useState(null);
   const [sessionReady, setSessionReady] = useState(false);
   const [authNonce, setAuthNonce] = useState(0);
@@ -59,6 +62,7 @@ export default function MainLayoutWrapper({ children, className = "" }) {
   const requiresApproval =
     !isLoginPage &&
     !isPendingPage &&
+    !isDevicePendingPage &&
     !isDeniedPage &&
     !isPublicPage &&
     !is404Page &&
@@ -66,7 +70,7 @@ export default function MainLayoutWrapper({ children, className = "" }) {
     !isAdminDeviceRoute &&
     cleanPath !== '/local';
 
-  const fullWidthPage = isLoginPage || isPendingPage || isDeniedPage || cleanPath === '/admin' || isAdminDeviceRoute || is404Page || isPublicPage || (!user && cleanPath === '/');
+  const fullWidthPage = isLoginPage || isPendingPage || isDevicePendingPage || isDeniedPage || cleanPath === '/admin' || isAdminDeviceRoute || is404Page || isPublicPage || (!user && cleanPath === '/');
   const accessReady = sessionReady && accessPath === cleanPath;
 
   useEffect(() => {
@@ -246,7 +250,46 @@ export default function MainLayoutWrapper({ children, className = "" }) {
       return undefined;
     }
 
-    if (requiresApproval) setSessionReady(false);
+    if (requiresApproval) {
+      setSessionReady(false);
+      setDeviceAccess('checking');
+    }
+
+    const verifyDevice = async () => {
+      const result = await registerCurrentDevice().catch(() => null);
+      if (!active || !result?.response) return true;
+
+      if (result.response.status === 401) {
+        await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
+        return false;
+      }
+      if (result.payload?.status === 'revoked') {
+        setDeviceAccess('revoked');
+        await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
+        if (active) router.replace('/login');
+        return false;
+      }
+      if (result.payload?.status === 'pending') {
+        setDeviceAccess('pending');
+        setAccess('device-pending');
+        setAccessPath(cleanPath);
+        setSessionReady(true);
+        if (active && cleanPath !== '/device-pending') router.replace('/device-pending');
+        return false;
+      }
+      if (result.response.status === 503 && result.payload?.code === 'DEVICE_SESSIONS_NOT_CONFIGURED') {
+        // The migration is optional during rollout. Keep existing users online
+        // until the table is installed, while Settings explains the next step.
+        setDeviceAccess('unavailable');
+        return true;
+      }
+      if (!result.response.ok) {
+        setDeviceAccess('unavailable');
+        return true;
+      }
+      setDeviceAccess('approved');
+      return true;
+    };
 
     const checkAccess = async () => {
       let session = null;
@@ -263,6 +306,7 @@ export default function MainLayoutWrapper({ children, className = "" }) {
       setUser((previous) => (previous?.id === currentUser?.id ? previous : currentUser));
 
       if (!currentUser) {
+        setDeviceAccess('guest');
         setAccess('guest');
         setAccessPath(cleanPath);
         setSessionReady(true);
@@ -283,6 +327,7 @@ export default function MainLayoutWrapper({ children, className = "" }) {
       }
 
       if (!requiresApproval) {
+        setDeviceAccess('approved');
         setAccess('approved');
         setAccessPath(cleanPath);
         setSessionReady(true);
@@ -290,6 +335,8 @@ export default function MainLayoutWrapper({ children, className = "" }) {
       }
 
       if (isAdminEmail(currentUser.email)) {
+        const deviceApproved = await verifyDevice();
+        if (!active || !deviceApproved) return;
         setAccess('approved');
         setAccessPath(cleanPath);
         setSessionReady(true);
@@ -329,6 +376,8 @@ export default function MainLayoutWrapper({ children, className = "" }) {
           Boolean(approval.admin_two_approved_at);
 
         if (approved || payload.staff_access === true) {
+          const deviceApproved = await verifyDevice();
+          if (!active || !deviceApproved) return;
           setAccess('approved');
         } else if (rejected) {
           setAccess('denied');
@@ -357,6 +406,7 @@ export default function MainLayoutWrapper({ children, className = "" }) {
       if (event === 'SIGNED_OUT') {
         userRef.current = null;
         setUser(null);
+        setDeviceAccess('guest');
         setAccess('guest');
         setAccessPath(cleanPath);
         setSessionReady(true);
@@ -403,11 +453,39 @@ export default function MainLayoutWrapper({ children, className = "" }) {
     router,
   ]);
 
+  useEffect(() => {
+    if (!user || deviceAccess !== 'approved' || !requiresApproval) return undefined;
+    let active = true;
+    const heartbeat = async () => {
+      const result = await registerCurrentDevice().catch(() => null);
+      if (!active || !result?.response) return;
+      if (result.payload?.status === 'revoked') {
+        setDeviceAccess('revoked');
+        await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
+        if (active) router.replace('/login');
+      } else if (result.payload?.status === 'pending') {
+        setDeviceAccess('pending');
+        setAccess('device-pending');
+        router.replace('/device-pending');
+      }
+    };
+    const interval = window.setInterval(heartbeat, 60000);
+    window.addEventListener('focus', heartbeat);
+    return () => {
+      active = false;
+      window.clearInterval(interval);
+      window.removeEventListener('focus', heartbeat);
+    };
+  }, [deviceAccess, requiresApproval, router, user]);
+
   // Loading / access screens. Protected pages never render children until
   // the approval check has completed successfully. The server always renders
   // the loader for protected routes so hydration matches the client.
   if (requiresApproval && (typeof window === 'undefined' || !accessReady)) {
     return <Loader message="Checking access..." />;
+  }
+  if (requiresApproval && access === 'device-pending') {
+    return <Loader message="Opening device approval..." />;
   }
   if (requiresApproval && access === 'pending') {
     return <AccessForbidden email={user?.email} />;
