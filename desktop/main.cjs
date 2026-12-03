@@ -109,6 +109,7 @@ const oauthHostRules = [
   '*.google.com',
   '*.googleusercontent.com',
   'oauth2.googleapis.com',
+  'github.com',
   '*.github.com',
   '*.supabase.co',
 ];
@@ -962,7 +963,12 @@ function createWindow() {
   });
 
   mainWindow.webContents.on('did-fail-load', (_event, errorCode, errorDescription, validatedURL) => {
-    if (errorCode === -3 || !validatedURL || validatedURL === 'about:blank') return;
+    if (
+      errorCode === -3
+      || !validatedURL
+      || validatedURL === 'about:blank'
+      || (errorCode === -2 && isOAuthNavigation(validatedURL))
+    ) return;
     showLoadError(`${errorDescription} (${errorCode})`);
   });
 
