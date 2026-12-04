@@ -15,6 +15,12 @@ import useLocalConnection from '@/hooks/useLocalConnection';
 import { checkInternet } from '@/lib/netCheck';
 import { isAdminEmail } from '@/lib/adminEmails';
 import { registerCurrentDevice } from '@/lib/deviceSession';
+import {
+  isNativeOAuthCallbackUrl,
+  isNativeShell,
+  NATIVE_OAUTH_CALLBACK_EVENT,
+  NATIVE_OAUTH_CALLBACK_STORAGE_KEY,
+} from '@/lib/nativeOAuth';
 
 const OAUTH_FLAG_KEY = 'vt_oauth_started';
 const LOCAL_FALLBACK_KEY = 'vt_local_fallback';
@@ -58,6 +64,41 @@ export default function MainLayoutWrapper({ children, className = "" }) {
   const [onlineConfirmed, setOnlineConfirmed] = useState(false);
   const [sidebarExpanded, setSidebarExpanded] = useState(false);
   const { isLocalConnected, localUrl, isProbing } = useLocalConnection();
+
+  // OAuth providers leave the app to complete sign-in in the system browser.
+  // Forward the deep-link result back to the login page, including when Android
+  // launches a fresh activity instead of returning to the existing screen.
+  useEffect(() => {
+    if (!isNativeShell()) return undefined;
+    const appPlugin = window.Capacitor?.Plugins?.App;
+    if (!appPlugin?.addListener) return undefined;
+
+    let active = true;
+    let listener;
+    const forwardCallback = ({ url }) => {
+      if (!active || !isNativeOAuthCallbackUrl(url)) return;
+      const callback = { url: String(url) };
+      try {
+        sessionStorage.setItem(NATIVE_OAUTH_CALLBACK_STORAGE_KEY, callback.url);
+      } catch {}
+      window.dispatchEvent(new CustomEvent(NATIVE_OAUTH_CALLBACK_EVENT, { detail: callback }));
+      if (cleanPath !== '/login') window.location.replace('/login');
+    };
+
+    const registerCallback = async () => {
+      try {
+        listener = await appPlugin.addListener('appUrlOpen', forwardCallback);
+        const launch = await appPlugin.getLaunchUrl?.();
+        if (active && launch?.url) forwardCallback(launch);
+      } catch {}
+    };
+    void registerCallback();
+
+    return () => {
+      active = false;
+      listener?.remove?.();
+    };
+  }, [cleanPath]);
 
   const requiresApproval =
     !isLoginPage &&
@@ -521,3 +562,4 @@ export default function MainLayoutWrapper({ children, className = "" }) {
     </div>
   );
 }
+
