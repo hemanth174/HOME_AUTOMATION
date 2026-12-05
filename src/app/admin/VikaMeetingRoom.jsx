@@ -351,13 +351,12 @@ export default function VikaMeetingRoom({
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: withVideo });
       try {
         const response = await fetch('/api/admin/meet/ice', { headers: { Authorization: `Bearer ${accessToken}` }, cache: 'no-store' });
-        if (response.ok) {
-          const result = await response.json();
-          if (Array.isArray(result.iceServers) && result.iceServers.length) setIceServers(result.iceServers);
-          setTurnConfigured(Boolean(result.turnConfigured));
-        }
-      } catch {
-        setError('Using basic network traversal. Cross-network calls may need TURN server configuration.');
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(result.error || 'TURN relay credentials are unavailable; this call may only work on permissive networks.');
+        if (Array.isArray(result.iceServers) && result.iceServers.length) setIceServers(result.iceServers);
+        setTurnConfigured(Boolean(result.turnConfigured));
+      } catch (failure) {
+        setError(failure.message || 'TURN relay credentials are unavailable; cross-network calls may fail.');
       }
       cameraTrackRef.current = stream.getVideoTracks()[0] || null;
       localStreamRef.current = stream;
@@ -390,7 +389,7 @@ export default function VikaMeetingRoom({
 
     const connectionFailureMessage = () => turnConfigured
       ? 'Meeting connection failed after a relay retry. Check both networks or the TURN service status.'
-      : 'Meeting connection failed: these networks need a TURN relay. Configure TURN_URL and TURN_SECRET on the VikaTech server.';
+      : 'Meeting connection failed: configure Cloudflare TURN_KEY_ID and TURN_KEY_API_TOKEN on Vercel, or TURN_URL and TURN_SECRET for self-hosted TURN.';
 
     const restartIce = async (remoteId, record) => {
       if (!live || !record || record.restartAttempts >= 1) {
@@ -967,7 +966,7 @@ export default function VikaMeetingRoom({
             {remotePeople.map((person) => <div key={person.id} className="mt-2 flex items-center gap-3 rounded-xl bg-slate-100 p-3 dark:bg-white/[.04]"><span className="flex h-9 w-9 items-center justify-center rounded-full bg-sky-100 text-[11px] font-black text-sky-900 dark:bg-[#3b6176] dark:text-white">{initials(person.name, person.email)}</span><div className="min-w-0"><p className="truncate text-xs font-bold">{person.name}</p><p className="text-[10px] text-slate-500 dark:text-white/45">In the call</p></div></div>)}
           </aside>
         </div>
-        <p className="border-t border-slate-200 px-5 py-3 text-[10px] leading-4 text-slate-500 dark:border-white/10 dark:text-white/45">Video and chat are live between participants. {turnConfigured ? 'TURN relay is configured for cross-network calls.' : 'Calls across restrictive networks need TURN_URL and TURN_SECRET configured on the server.'}</p>
+        <p className="border-t border-slate-200 px-5 py-3 text-[10px] leading-4 text-slate-500 dark:border-white/10 dark:text-white/45">Video and chat are live between participants. {turnConfigured ? 'TURN relay is configured for cross-network calls.' : 'For cross-network calls, configure Cloudflare TURN keys or a self-hosted TURN_URL and TURN_SECRET.'}</p>
       </section>
     );
   }

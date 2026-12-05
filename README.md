@@ -112,6 +112,12 @@ Run `supabase_approval_flow.sql` in the Supabase SQL editor, then configure `SUP
 
 Vercel Hobby plans do not allow a per-minute cron expression. The notification endpoint (`/api/cron/notifications`) is therefore intentionally not listed in `vercel.json`; configure an external scheduler to call it every minute with `Authorization: Bearer <CRON_SECRET>`. This keeps device power-loss notifications and minute-level schedules timely without causing a Vercel deployment failure.
 
+### Meeting call relay
+
+For calls across restrictive networks, create a TURN key in Cloudflare under **Realtime → TURN Server**. Add the key's `uid` as `TURN_KEY_ID` and its generated secret as `TURN_KEY_API_TOKEN` in Vercel's server-side environment variables. The `/api/admin/meet/ice` endpoint uses those values to request short-lived ICE credentials; it never sends the key secret to meeting participants. Set `TURN_CREDENTIAL_TTL_SECONDS` to `86400` for credentials valid up to 24 hours. Do not prefix these values with `NEXT_PUBLIC_`.
+
+If you run your own Coturn-compatible server instead, configure `TURN_URL` and `TURN_SECRET`. Do not mix the Cloudflare key secret with the self-hosted `TURN_SECRET` setting.
+
 ### Feature announcements
 
 Run `supabase_feature_announcements.sql` once in Supabase, then publish an update to every registered user with:
