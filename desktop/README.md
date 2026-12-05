@@ -35,7 +35,7 @@ npm.cmd install
 npm.cmd run build:installer
 ```
 
-The installer is written to `desktop\release\VikaTech-Setup-1.0.10.exe`.
+The installer is written to `desktop\release\VikaTech-Setup-1.0.12.exe`.
 
 ## Taskbar options and updates
 

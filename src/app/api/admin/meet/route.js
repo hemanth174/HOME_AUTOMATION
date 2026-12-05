@@ -1,7 +1,9 @@
+import { randomBytes } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import nodemailer from 'nodemailer';
 import { requireAdmin } from '@/lib/adminServer';
 import { ADMIN_EMAILS } from '@/lib/adminEmails';
+import { dispatchNotification } from '@/lib/serverNotifications';
 
 export const dynamic = 'force-dynamic';
 
@@ -87,13 +89,40 @@ export async function POST(request) {
   }
   if (!attendee) return NextResponse.json({ error: 'That email is not an active VikaTech admin team member' }, { status: 404 });
 
+  const callId = randomBytes(12).toString('base64url');
+  const expiresAt = new Date(Date.now() + 45_000).toISOString();
+  const senderName = auth.user.user_metadata?.full_name || auth.user.email || 'VikaTech admin';
+  if (attendee.id) {
+    await dispatchNotification(auth.admin, {
+      userId: attendee.id,
+      type: 'meeting_call',
+      title: `${senderName} is calling`,
+      body: `Join ${title || 'the VikaTech meeting'}.`,
+      url: roomUrl,
+      dedupeKey: `meeting-call:${callId}`,
+      data: {
+        kind: 'incoming_call',
+        callId,
+        toUserId: attendee.id,
+        expiresAt,
+        meeting: {
+          id: roomId,
+          title: title || 'VikaTech project meeting',
+          url: roomUrl,
+          hostUserId: auth.user.id,
+          hostName: senderName,
+        },
+        from: { id: auth.user.id, name: senderName },
+      },
+    }).catch(() => {});
+  }
+
   const smtpUser = process.env.SMTP_USER;
   const smtpPass = process.env.SMTP_PASS;
   if (!smtpUser || !smtpPass) {
-    return NextResponse.json({ success: true, recipientUserId: attendee.id, emailSent: false });
+    return NextResponse.json({ success: true, recipientUserId: attendee.id, emailSent: false, callId, expiresAt });
   }
 
-  const senderName = auth.user.user_metadata?.full_name || auth.user.email || 'VikaTech admin';
   const safeTitle = escapeHtml(title || 'VikaTech project meeting');
   const safeSender = escapeHtml(senderName);
   const safeLink = escapeHtml(roomUrl);
@@ -112,8 +141,8 @@ export async function POST(request) {
       text: `${senderName} is calling you to join ${title || 'a VikaTech project meeting'}. Open the VikaTech meeting page: ${roomUrl}`,
     html: `<div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;color:#17202b"><p style="font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#758296">VikaTech project call</p><h1 style="font-size:22px">${safeTitle}</h1><p>${safeSender} invited you to join this VikaTech call.</p><p><a href="${safeLink}" style="display:inline-block;padding:12px 20px;border-radius:10px;background:#c8754d;color:#fff;text-decoration:none;font-weight:700">Open VikaTech meeting page</a></p><p style="font-size:13px;color:#758296">Sign in to VikaTech to join.</p></div>`,
     });
-    return NextResponse.json({ success: true, recipientUserId: attendee.id, emailSent: true });
+    return NextResponse.json({ success: true, recipientUserId: attendee.id, emailSent: true, callId, expiresAt });
   } catch {
-    return NextResponse.json({ success: true, recipientUserId: attendee.id, emailSent: false });
+    return NextResponse.json({ success: true, recipientUserId: attendee.id, emailSent: false, callId, expiresAt });
   }
 }

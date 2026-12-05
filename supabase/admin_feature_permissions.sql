@@ -16,7 +16,7 @@ create table if not exists public.admin_feature_requests (
   staff_email text not null references public.admin_staff(email) on delete cascade,
   feature_key text not null check (feature_key in (
     'support', 'support_create', 'support_delete', 'orders_view', 'orders_manage',
-    'approvals', 'hardware', 'mqtt', 'monitoring', 'voice_plans'
+    'approvals', 'hardware', 'mqtt', 'monitoring', 'voice_plans', 'software_plans', 'meetings'
   )),
   reason text not null default '' check (char_length(reason) <= 500),
   status text not null default 'pending' check (status in ('pending', 'approved', 'denied')),
@@ -43,7 +43,7 @@ begin
   if auth.role() <> 'service_role' then raise exception 'Service role required'; end if;
   if p_feature not in (
     'support', 'support_create', 'support_delete', 'orders_view', 'orders_manage',
-    'approvals', 'hardware', 'mqtt', 'monitoring', 'voice_plans'
+    'approvals', 'hardware', 'mqtt', 'monitoring', 'voice_plans', 'software_plans', 'meetings'
   ) or p_enabled is null then raise exception 'Invalid permission change'; end if;
 
   select * into v_staff from public.admin_staff

@@ -3,6 +3,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('vikatechDesktop', Object.freeze({
   appName: 'VikaTech',
   desktop: true,
+  showMeetingNotification: (payload) => ipcRenderer.invoke('vikatech-meeting-notification', payload),
   windowControls: Object.freeze({
     minimize: () => ipcRenderer.send('vikatech-window-minimize'),
     toggleMaximize: () => ipcRenderer.invoke('vikatech-window-toggle-maximize'),

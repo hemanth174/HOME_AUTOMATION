@@ -16,6 +16,7 @@ import {
   ShieldCheck,
   Users,
   Video,
+  X,
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { createMeetingUrl, meetingEventsTopic, meetingInviteTopic } from '@/lib/adminMeetings';
@@ -32,7 +33,7 @@ function localDateTimeValue(date) {
   return offsetDate.toISOString().slice(0, 16);
 }
 
-function mapMeeting(row, currentUser) {
+function mapMeeting(row, currentUser, isMainAdmin = false) {
   return {
     ...row,
     hostName: row.host_name || row.host_email || 'VikaTech admin',
@@ -40,6 +41,7 @@ function mapMeeting(row, currentUser) {
     startedAt: row.started_at || row.created_at,
     scheduledAt: row.scheduled_at,
     isHost: row.host_user_id === currentUser.id,
+    canManage: row.host_user_id === currentUser.id || isMainAdmin,
     url: createMeetingUrl(row),
   };
 }
@@ -156,7 +158,7 @@ export default function AdminMeetings({ accessToken, currentUser, isMainAdmin, a
   }, [activeMeeting?.id]);
 
   useEffect(() => {
-    if (!activeMeeting?.id || !activeMeeting.isHost) return undefined;
+    if (!activeMeeting?.id || !(activeMeeting.isHost || activeMeeting.canManage)) return undefined;
     const channel = supabase
       .channel(meetingEventsTopic(activeMeeting.id), { config: { private: true, broadcast: { self: false } } })
       .on('broadcast', { event: 'call-status' }, ({ payload }) => {
@@ -170,6 +172,9 @@ export default function AdminMeetings({ accessToken, currentUser, isMainAdmin, a
           setInviteStatuses((current) => { const next = { ...current }; delete next[person.email]; return next; });
           onNotice?.(`${person.name} declined the call.`);
         } else if (payload.status === 'accepted') {
+          const timer = callTimersRef.current.get(person.email);
+          if (timer) window.clearTimeout(timer);
+          callTimersRef.current.delete(person.email);
           setInviteStatuses((current) => ({ ...current, [person.email]: { ...current[person.email], userId: person.id, status: 'accepted' } }));
           onNotice?.(`${person.name} answered and is joining the room.`);
         }
@@ -204,7 +209,7 @@ export default function AdminMeetings({ accessToken, currentUser, isMainAdmin, a
         headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({ mode: 'start', title }),
       });
-      const meeting = mapMeeting({ ...result.meeting, url: result.url }, currentUser);
+      const meeting = mapMeeting({ ...result.meeting, url: result.url }, currentUser, isMainAdmin);
       onMeetingChange(meeting);
       setMeetings((current) => [result.meeting, ...current.filter((item) => item.id !== result.meeting.id)]);
       setView('new');
@@ -258,7 +263,7 @@ export default function AdminMeetings({ accessToken, currentUser, isMainAdmin, a
   };
 
   const toggleInvite = async (person) => {
-    if (!activeMeeting?.isHost || busyAction) return;
+    if (!(activeMeeting?.isHost || activeMeeting?.canManage) || busyAction) return;
     if (inviteStatuses[person.email]) {
       const current = inviteStatuses[person.email];
       const timer = callTimersRef.current.get(person.email);
@@ -280,25 +285,29 @@ export default function AdminMeetings({ accessToken, currentUser, isMainAdmin, a
 
       const targetUserId = result.recipientUserId || person.id;
       if (targetUserId) {
-        await sendBroadcast(meetingInviteTopic(targetUserId), 'incoming-call', {
-          toUserId: targetUserId,
-          meeting: activeMeeting,
-          from: { id: currentUser.id, name: currentUser.name || currentUser.email },
-          expiresAt: new Date(Date.now() + RING_TIMEOUT_MS).toISOString(),
-        });
-        setInviteStatuses((value) => ({ ...value, [person.email]: { status: 'calling', userId: targetUserId } }));
+        const expiresAt = result.expiresAt || new Date(Date.now() + RING_TIMEOUT_MS).toISOString();
+        const remainingMs = Math.max(0, new Date(expiresAt).getTime() - Date.now());
+        if (!remainingMs) throw new Error('The call invite expired before it could connect. Please call again.');
+        const oldTimer = callTimersRef.current.get(person.email);
+        if (oldTimer) window.clearTimeout(oldTimer);
         const timer = window.setTimeout(() => {
-          setInviteStatuses((value) => {
-            if (value[person.email]?.status === 'connected') return value;
-            const next = { ...value };
-            delete next[person.email];
-            return next;
-          });
+          setInviteStatuses((value) => { const next = { ...value }; delete next[person.email]; return next; });
           callTimersRef.current.delete(person.email);
           void cancelInvite(targetUserId, activeMeeting.id);
           onNotice?.(`No answer from ${person.name}. The call invite was cleared.`);
-        }, RING_TIMEOUT_MS);
+        }, remainingMs);
         callTimersRef.current.set(person.email, timer);
+        await sendBroadcast(meetingInviteTopic(targetUserId), 'incoming-call', {
+          callId: result.callId,
+          toUserId: targetUserId,
+          meeting: activeMeeting,
+          from: { id: currentUser.id, name: currentUser.name || currentUser.email },
+          expiresAt,
+        }).catch(() => {});
+        setInviteStatuses((value) => {
+          if (['accepted', 'connected'].includes(value[person.email]?.status)) return value;
+          return { ...value, [person.email]: { status: 'calling', userId: targetUserId } };
+        });
         onNotice?.(`Calling ${person.name} in VikaTech.`);
       } else if (result.emailSent) {
         setInviteStatuses((value) => ({ ...value, [person.email]: { status: 'sent', userId: null } }));
@@ -346,9 +355,9 @@ export default function AdminMeetings({ accessToken, currentUser, isMainAdmin, a
         headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'start' }),
       });
-      const meeting = mapMeeting(result.meeting, currentUser);
+      const meeting = mapMeeting(result.meeting, currentUser, isMainAdmin);
       setMeetings((current) => [result.meeting, ...current.filter((item) => item.id !== result.meeting.id)]);
-      if (meeting.isHost) onMeetingChange(meeting);
+      if (meeting.canManage) onMeetingChange(meeting);
       finishOpenWindow(popup, meeting.url);
     } catch (error) {
       popup?.close();
@@ -358,10 +367,31 @@ export default function AdminMeetings({ accessToken, currentUser, isMainAdmin, a
     }
   };
 
+  const cancelScheduledMeeting = async (row) => {
+    if (busyAction || !canManageRow(row)) return;
+    if (!window.confirm(`Cancel “${row.title}”? Invitees will no longer be able to join this scheduled meeting.`)) return;
+    setBusyAction(`cancel-${row.id}`);
+    setMeetingError('');
+    try {
+      const result = await requestJson(`/api/admin/meetings/${encodeURIComponent(row.id)}`, {
+        method: 'PATCH',
+        headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'cancel' }),
+      });
+      setMeetings((current) => current.map((meeting) => meeting.id === row.id ? result.meeting : meeting));
+      onNotice?.('Scheduled meeting cancelled.');
+    } catch (error) {
+      setMeetingError(error.message || 'Could not cancel this meeting');
+    } finally {
+      setBusyAction('');
+    }
+  };
+
   const activeInHistory = meetings.find((item) => item.id === activeMeeting?.id);
   const activeStillLive = activeMeeting?.status === 'live' && (!activeInHistory || activeInHistory.status === 'live');
   const canManageRow = (row) => row.host_user_id === currentUser.id || isMainAdmin;
-  const scheduledMeetings = meetings.filter((meeting) => meeting.status === 'scheduled');
+  const scheduledMeetings = meetings.filter((meeting) => meeting.status === 'scheduled')
+    .sort((a, b) => new Date(a.scheduled_at || 0).getTime() - new Date(b.scheduled_at || 0).getTime());
 
   const renderInviteSwitch = (person, checked, onChange, busy = false, caption) => (
     <div key={person.email} className="flex min-w-0 items-center gap-3 rounded-xl border border-border bg-background p-2.5">
@@ -420,7 +450,7 @@ export default function AdminMeetings({ accessToken, currentUser, isMainAdmin, a
           <button type="submit" disabled={Boolean(busyAction) || loadingPeople} className="mt-5 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-accent px-4 text-xs font-black text-[var(--btn-text)] disabled:opacity-60">{busyAction === 'schedule' ? <LoaderCircle size={15} className="animate-spin" /> : <CalendarDays size={15} />} {busyAction === 'schedule' ? 'Scheduling…' : 'Schedule meeting'}</button>
         </form>
         <aside className="rounded-3xl border border-border bg-card p-5 sm:p-6"><div className="flex items-center justify-between"><div><h3 className="text-sm font-black text-text">Upcoming meetings</h3><p className="mt-1 text-[11px] text-text-muted">Scheduled calls you can start in a separate page.</p></div><Clock3 size={18} className="text-accent" /></div>
-          {loadingMeetings ? <p className="mt-4 text-xs text-text-muted">Loading schedule…</p> : scheduledMeetings.length ? <div className="mt-4 space-y-2">{scheduledMeetings.slice(0, 8).map((meeting) => <div key={meeting.id} className="rounded-xl border border-border bg-background p-3"><p className="truncate text-xs font-black text-text">{meeting.title}</p><p className="mt-1 text-[10px] text-text-muted">{formatMeetingTime(meeting.scheduled_at)}</p>{canManageRow(meeting) && <button type="button" disabled={Boolean(busyAction)} onClick={() => void startScheduledMeeting(meeting)} className="mt-2 inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-accent/25 px-2.5 text-[10px] font-black text-accent disabled:opacity-50">{busyAction === `start-${meeting.id}` ? <LoaderCircle size={12} className="animate-spin" /> : <ExternalLink size={12} />} Start meeting</button>}</div>)}</div> : <p className="mt-4 rounded-xl border border-border bg-background p-3 text-xs text-text-muted">No upcoming meetings scheduled.</p>}
+          {loadingMeetings ? <p className="mt-4 text-xs text-text-muted">Loading schedule…</p> : scheduledMeetings.length ? <div className="mt-4 space-y-2">{scheduledMeetings.slice(0, 8).map((meeting) => <div key={meeting.id} className="rounded-xl border border-border bg-background p-3"><p className="truncate text-xs font-black text-text">{meeting.title}</p><p className="mt-1 text-[10px] text-text-muted">{formatMeetingTime(meeting.scheduled_at)}</p>{canManageRow(meeting) && <><button type="button" disabled={Boolean(busyAction)} onClick={() => void startScheduledMeeting(meeting)} className="mt-2 inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-accent/25 px-2.5 text-[10px] font-black text-accent disabled:opacity-50">{busyAction === `start-${meeting.id}` ? <LoaderCircle size={12} className="animate-spin" /> : <ExternalLink size={12} />} Start meeting</button><button type="button" disabled={Boolean(busyAction)} onClick={() => void cancelScheduledMeeting(meeting)} className="mt-2 inline-flex min-h-8 items-center gap-1 rounded-lg border border-red-500/25 px-2.5 text-[10px] font-black text-red-700 disabled:opacity-50 dark:text-red-300"><X size={12} /> Cancel</button></>}</div>)}</div> : <p className="mt-4 rounded-xl border border-border bg-background p-3 text-xs text-text-muted">No upcoming meetings scheduled.</p>}
         </aside>
       </div>}
 

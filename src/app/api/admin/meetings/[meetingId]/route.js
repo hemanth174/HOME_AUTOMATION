@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server';
 import { requireAdmin } from '@/lib/adminServer';
+import { createMeetingUrl } from '@/lib/adminMeetings';
+import { dispatchNotification } from '@/lib/serverNotifications';
 
 export const dynamic = 'force-dynamic';
 
@@ -14,7 +16,8 @@ export async function GET(request, { params }) {
   const { data, error } = await auth.admin.from('vikatech_meetings').select('*').eq('id', meetingId).maybeSingle();
   if (error) return NextResponse.json({ error: error.message || 'Could not load this meeting' }, { status: 500 });
   if (!data) return NextResponse.json({ error: 'This meeting link is unavailable' }, { status: 404 });
-  return NextResponse.json({ meeting: data }, { headers: { 'Cache-Control': 'no-store' } });
+  const canManage = data.host_user_id === auth.user.id || auth.role === 'main_admin';
+  return NextResponse.json({ meeting: { ...data, canManage } }, { headers: { 'Cache-Control': 'no-store' } });
 }
 
 export async function PATCH(request, { params }) {
@@ -47,5 +50,38 @@ export async function PATCH(request, { params }) {
 
   const { data, error } = await auth.admin.from('vikatech_meetings').update(updates).eq('id', meetingId).select('*').single();
   if (error) return NextResponse.json({ error: error.message || 'Could not update this meeting' }, { status: 500 });
-  return NextResponse.json({ meeting: data }, { headers: { 'Cache-Control': 'no-store' } });
+
+  if (action === 'start' && current.status === 'scheduled') {
+    try {
+      const { data: authData, error: authError } = await auth.admin.auth.admin.listUsers({ perPage: 1000 });
+      if (authError) throw authError;
+      const userByEmail = new Map((authData?.users || []).map((person) => [person.email?.trim().toLowerCase(), person]));
+      const url = createMeetingUrl(data, new URL(request.url).origin);
+      const invitees = [...new Set((data.attendee_emails || []).map((email) => email?.trim().toLowerCase()).filter(Boolean))]
+        .map((email) => userByEmail.get(email))
+        .filter((person) => person?.id && person.id !== data.host_user_id);
+      await Promise.allSettled(invitees.map((person) => dispatchNotification(auth.admin, {
+        userId: person.id,
+        type: 'meeting_started',
+        title: `${data.title || 'VikaTech meeting'} has started`,
+        body: `${data.host_name || 'The host'} started the scheduled meeting. Join now.`,
+        url,
+        dedupeKey: `meeting-started:${data.id}`,
+        data: {
+          kind: 'meeting_started',
+          meeting: {
+            id: data.id,
+            title: data.title || 'VikaTech project meeting',
+            url,
+            hostUserId: data.host_user_id,
+            hostName: data.host_name || 'VikaTech admin',
+          },
+        },
+      })));
+    } catch {
+      // Meeting state is already live; notification delivery must not undo it.
+    }
+  }
+
+  return NextResponse.json({ meeting: { ...data, canManage } }, { headers: { 'Cache-Control': 'no-store' } });
 }

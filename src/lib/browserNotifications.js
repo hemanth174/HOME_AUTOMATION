@@ -24,6 +24,7 @@ export function setPushEnabledForUser(userId, enabled) {
 }
 
 export function isNotificationSupported() {
+  if (typeof window !== 'undefined' && window.VikaTechNative) return true;
   return (
     typeof window !== 'undefined' &&
     'Notification' in window &&
@@ -31,7 +32,20 @@ export function isNotificationSupported() {
   );
 }
 
+export function isNativeNotificationClient() {
+  return typeof window !== 'undefined' && Boolean(window.VikaTechNative);
+}
+
 export function getNotificationPermission() {
+  if (isNativeNotificationClient()) {
+    try {
+      if (window.VikaTechNative.hasNotificationPermission()) return 'granted';
+      const savedPermission = localStorage.getItem('vikatech_native_notification_permission') || 'default';
+      return savedPermission === 'granted' ? 'denied' : savedPermission;
+    } catch {
+      return 'default';
+    }
+  }
   if (typeof window === 'undefined' || !('Notification' in window)) {
     return 'unsupported';
   }
@@ -39,6 +53,27 @@ export function getNotificationPermission() {
 }
 
 export async function requestBrowserNotificationPermission() {
+  if (isNativeNotificationClient()) {
+    return new Promise((resolve) => {
+      let completed = false;
+      const finish = (permission) => {
+        if (completed) return;
+        completed = true;
+        window.clearTimeout(timeout);
+        window.removeEventListener('vikatech-native-notification-permission', handlePermission);
+        try { localStorage.setItem('vikatech_native_notification_permission', permission); } catch {}
+        resolve(permission);
+      };
+      const handlePermission = (event) => finish(event.detail?.permission || 'denied');
+      const timeout = window.setTimeout(() => finish(getNotificationPermission()), 120_000);
+      window.addEventListener('vikatech-native-notification-permission', handlePermission);
+      try {
+        window.VikaTechNative.requestNotificationPermission();
+      } catch {
+        finish('unsupported');
+      }
+    });
+  }
   if (typeof window === 'undefined' || !('Notification' in window)) {
     return 'unsupported';
   }
@@ -79,6 +114,11 @@ function urlBase64ToUint8Array(base64String) {
 }
 
 export async function ensurePushSubscription() {
+  if (isNativeNotificationClient()) {
+    return getNotificationPermission() === 'granted'
+      ? { ok: true, native: true }
+      : { ok: false, reason: getNotificationPermission() };
+  }
   if (!isNotificationSupported()) {
     return { ok: false, reason: 'unsupported' };
   }
@@ -130,6 +170,7 @@ export async function ensurePushSubscription() {
 }
 
 export async function unsubscribePushSubscription() {
+  if (isNativeNotificationClient()) return;
   if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) {
     return;
   }
@@ -196,6 +237,16 @@ export async function showBrowserNotification({
   url = '/',
   silent = false,
 }) {
+  if (isNativeNotificationClient()) {
+    if (getNotificationPermission() !== 'granted' || (tag && notificationShownRecently(tag))) return false;
+    try {
+      window.VikaTechNative.showMeetingNotification(title, body, url, tag || title);
+      if (tag) markNotificationShown(tag);
+      return true;
+    } catch {
+      return false;
+    }
+  }
   if (!isNotificationSupported() || Notification.permission !== 'granted') {
     return false;
   }

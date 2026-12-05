@@ -11,9 +11,11 @@ import AccessForbidden from './AccessForbidden';
 import Navbar from './Navbar';
 import DashboardTools from './DashboardTools';
 import DashboardGuidance from './DashboardGuidance';
+import IncomingMeetingInviteListener from '@/app/admin/IncomingMeetingInviteListener';
 import useLocalConnection from '@/hooks/useLocalConnection';
 import { checkInternet } from '@/lib/netCheck';
 import { isAdminEmail } from '@/lib/adminEmails';
+import { hasAdminPermission } from '@/lib/adminPermissions';
 import { registerCurrentDevice } from '@/lib/deviceSession';
 import {
   isNativeOAuthCallbackUrl,
@@ -54,6 +56,7 @@ export default function MainLayoutWrapper({ children, className = "" }) {
   const [user, setUser] = useState(null);
   const [access, setAccess] = useState('checking');
   const [deviceAccess, setDeviceAccess] = useState('checking');
+  const [canReceiveMeetingInvites, setCanReceiveMeetingInvites] = useState(false);
   const [accessPath, setAccessPath] = useState(null);
   const [sessionReady, setSessionReady] = useState(false);
   const [authNonce, setAuthNonce] = useState(0);
@@ -77,13 +80,22 @@ export default function MainLayoutWrapper({ children, className = "" }) {
     let active = true;
     let listener;
     const forwardCallback = ({ url }) => {
-      if (!active || !isNativeOAuthCallbackUrl(url)) return;
-      const callback = { url: String(url) };
-      try {
-        sessionStorage.setItem(NATIVE_OAUTH_CALLBACK_STORAGE_KEY, callback.url);
-      } catch {}
-      window.dispatchEvent(new CustomEvent(NATIVE_OAUTH_CALLBACK_EVENT, { detail: callback }));
-      if (cleanPath !== '/login') window.location.replace('/login');
+      if (!active || typeof url !== 'string') return;
+      if (isNativeOAuthCallbackUrl(url)) {
+        const callback = { url };
+        try {
+          sessionStorage.setItem(NATIVE_OAUTH_CALLBACK_STORAGE_KEY, callback.url);
+        } catch {}
+        window.dispatchEvent(new CustomEvent(NATIVE_OAUTH_CALLBACK_EVENT, { detail: callback }));
+        if (cleanPath !== '/login') window.location.replace('/login');
+        return;
+      }
+
+      const meetingLink = /^com\.vikatech\.smarthome:\/\/meeting\/([A-Za-z0-9_-]{8,80})$/i.exec(url);
+      if (meetingLink) {
+        const meetingPath = `/meeting/${meetingLink[1]}`;
+        if (window.location.pathname !== meetingPath) window.location.replace(meetingPath);
+      }
     };
 
     const registerCallback = async () => {
@@ -496,6 +508,29 @@ export default function MainLayoutWrapper({ children, className = "" }) {
   ]);
 
   useEffect(() => {
+    let active = true;
+    setCanReceiveMeetingInvites(false);
+    if (!user?.id) return () => { active = false; };
+
+    const checkMeetingPermission = async () => {
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        if (!active || session?.user?.id !== user.id) return;
+        const response = await fetch('/api/admin/role', {
+          headers: { Authorization: `Bearer ${session.access_token}` },
+          cache: 'no-store',
+        });
+        if (!active || !response.ok) return;
+        const result = await response.json();
+        setCanReceiveMeetingInvites(hasAdminPermission(result.role, result.permissions, 'meetings'));
+      } catch {}
+    };
+
+    void checkMeetingPermission();
+    return () => { active = false; };
+  }, [user?.email, user?.id]);
+
+  useEffect(() => {
     if (!user || deviceAccess !== 'approved' || !requiresApproval) return undefined;
     let active = true;
     const heartbeat = async () => {
@@ -556,6 +591,10 @@ export default function MainLayoutWrapper({ children, className = "" }) {
         />
       )}
       {children}
+      {canReceiveMeetingInvites && user && <IncomingMeetingInviteListener
+        user={{ id: user.id, email: user.email || '', user_metadata: user.user_metadata }}
+        onAccept={(meeting) => window.dispatchEvent(new CustomEvent('vikatech-meeting-accepted', { detail: meeting }))}
+      />}
       {!fullWidthPage && cleanPath !== '/local' && user && <DashboardTools userId={user.id} />}
       {!fullWidthPage && cleanPath === '/' && user && <DashboardGuidance userId={user.id} pathname={cleanPath} />}
       {!fullWidthPage && <NotificationEngine user={user} />}

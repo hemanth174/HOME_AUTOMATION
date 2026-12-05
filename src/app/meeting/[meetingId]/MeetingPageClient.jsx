@@ -78,12 +78,14 @@ export default function MeetingPageClient({ meetingId }) {
   }, [accessToken, loadMeeting, meeting?.status]);
 
   const isHost = Boolean(meeting && user && meeting.host_user_id === user.id);
+  const canManage = Boolean(meeting?.canManage || isHost);
   const room = meeting ? {
     ...meeting,
     hostName: meeting.host_name || meeting.host_email || 'VikaTech admin',
     hostUserId: meeting.host_user_id,
     startedAt: meeting.started_at || meeting.created_at,
     isHost,
+    canManage,
     url: createMeetingUrl(meeting),
   } : null;
 
@@ -108,7 +110,7 @@ export default function MeetingPageClient({ meetingId }) {
   };
 
   const leaveMeeting = async () => {
-    if (isHost && meeting?.status === 'live') {
+    if (canManage && meeting?.status === 'live') {
       setBusy('ending');
       try {
         const response = await fetch(`/api/admin/meetings/${encodeURIComponent(meetingId)}`, {
@@ -153,7 +155,7 @@ export default function MeetingPageClient({ meetingId }) {
         {loading ? <div className="flex min-h-[60vh] items-center justify-center gap-3 text-sm font-bold text-text-muted"><LoaderCircle size={18} className="animate-spin text-accent" /> Loading meeting…</div>
           : !user ? <section className="mx-auto mt-12 max-w-lg rounded-3xl border border-border bg-card p-6 text-center shadow-sm"><h1 className="text-lg font-black">Sign in to join</h1><p className="mt-2 text-xs leading-5 text-text-muted">This VikaTech meeting is limited to the active admin team. Sign in, then reopen this short meeting link.</p><Link href="/login" className="mt-5 inline-flex min-h-11 items-center justify-center rounded-xl bg-accent px-4 text-xs font-black text-[var(--btn-text)]">Sign in to VikaTech</Link></section>
           : error ? <section className="mx-auto mt-12 max-w-xl rounded-3xl border border-red-500/25 bg-card p-6 text-center"><h1 className="text-lg font-black">Meeting unavailable</h1><p className="mt-2 text-xs leading-5 text-text-muted">{error}</p><Link href="/admin" className="mt-5 inline-flex min-h-10 items-center gap-2 rounded-xl border border-border px-4 text-xs font-black"><ArrowLeft size={14} /> Back to admin</Link></section>
-          : meeting?.status === 'live' && !left ? <VikaMeetingRoom fullScreen meeting={room} currentUser={currentUser} accessToken={accessToken} isHost={isHost} invitees={[]} inviteStatuses={{}} onInvite={() => {}} onLeave={leaveMeeting} onCopyLink={copyLink} />
+          : meeting?.status === 'live' && !left ? <VikaMeetingRoom fullScreen meeting={room} currentUser={currentUser} accessToken={accessToken} isHost={isHost} canManage={canManage} invitees={[]} inviteStatuses={{}} onInvite={() => {}} onLeave={leaveMeeting} onCopyLink={copyLink} />
           : left || ['ended', 'cancelled'].includes(meeting?.status) ? <section className="mx-auto mt-12 max-w-lg rounded-3xl border border-border bg-card p-6 text-center shadow-sm"><span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-500/10 text-slate-500"><Phone size={20} /></span><h1 className="mt-4 text-lg font-black">{left ? 'You left the meeting' : 'This meeting has ended'}</h1><p className="mt-2 text-xs leading-5 text-text-muted">The meeting page can be closed. Your meeting messages and shared files are temporary and are not saved.</p><Link href="/admin" className="mt-5 inline-flex min-h-10 items-center gap-2 rounded-xl border border-border px-4 text-xs font-black"><ArrowLeft size={14} /> Back to admin</Link></section>
           : <section className="mx-auto mt-12 max-w-xl rounded-3xl border border-border bg-card p-6 text-center shadow-sm sm:p-8"><span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-sky-500/10 text-sky-700 dark:text-sky-300"><CalendarDays size={22} /></span><p className="mt-4 text-[10px] font-black uppercase tracking-[.18em] text-sky-700 dark:text-sky-300">{meeting?.status === 'scheduled' ? 'Scheduled meeting' : 'Meeting not started'}</p><h1 className="mt-1 text-xl font-black">{meeting?.title}</h1><p className="mt-2 text-xs text-text-muted">{meeting?.scheduled_at ? displayTime(meeting.scheduled_at) : 'Waiting for the host to open the room.'}</p>
             {error && <p role="alert" className="mt-4 rounded-xl border border-red-500/25 bg-red-500/[.06] p-3 text-xs text-red-700 dark:text-red-300">{error}</p>}

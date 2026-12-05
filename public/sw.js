@@ -1,5 +1,5 @@
 // Versioned so deployed clients delete stale page shells and app assets.
-const CACHE_NAME = 'smart-home-offline-v9';
+const CACHE_NAME = 'smart-home-offline-v10';
 
 // These are app routes, not ESP32 endpoints. Cache their app shells while the
 // device has internet so the installed VikaTech PWA can boot without it later.
@@ -132,7 +132,13 @@ self.addEventListener('push', (event) => {
     },
   };
 
-  event.waitUntil(self.registration.showNotification(title, options));
+  event.waitUntil((async () => {
+    const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    if (windows.some((client) => client.visibilityState === 'visible')) return;
+    const existing = await self.registration.getNotifications({ tag: options.tag });
+    if (existing.length) return;
+    await self.registration.showNotification(title, options);
+  })());
 });
 
 self.addEventListener('pushsubscriptionchange', (event) => {

@@ -5,3 +5,20 @@
 /* @import "./styles/globals-shell.css"; */
 @import "./styles/globals-base.css";
 @import "./styles/globals-effects.css";
+
+@keyframes meeting-reaction-pop {
+  0% { opacity: 0; transform: translateY(18px) scale(0.45) rotate(-12deg); }
+  18% { opacity: 1; transform: translateY(0) scale(1.12) rotate(4deg); }
+  35% { transform: translateY(-4px) scale(1) rotate(0); }
+  78% { opacity: 1; transform: translateY(-8px) scale(1); }
+  100% { opacity: 0; transform: translateY(-24px) scale(0.85); }
+}
+
+.meeting-reaction-pop {
+  animation: meeting-reaction-pop 1.8s cubic-bezier(.2,.75,.3,1) both;
+  will-change: transform, opacity;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .meeting-reaction-pop { animation: none; opacity: 1; transform: translateY(0) scale(1); }
+}

@@ -33,7 +33,6 @@ import AdminStaff from "./AdminStaff";
 import AdminOrderSummary from "./AdminOrderSummary";
 import AdminMeetings from "./AdminMeetings";
 import AdminNavigation from "./AdminNavigation";
-import IncomingMeetingInviteListener from "./IncomingMeetingInviteListener";
 import SupportDesk from "@/components/SupportDesk";
 import { showAdminToast } from '@/lib/adminToast';
 import { hasAdminPermission } from '@/lib/adminPermissions';
@@ -637,13 +636,6 @@ export default function AdminPage() {
         mobileSheetOpen={mobileSheetOpen}
         setMobileSheetOpen={setMobileSheetOpen}
       />
-
-      {can('meetings') && <IncomingMeetingInviteListener
-        user={user ? { id: user.id, email: user.email, user_metadata: user.user_metadata } : null}
-        activeMeetingId={activeMeeting?.id}
-        onAccept={(meeting) => updateMeeting({ ...meeting, isHost: false, answered: true, url: createMeetingUrl(meeting) })}
-        onCancelMeeting={() => { updateMeeting(null); setNotice('The call was cancelled by its host.'); }}
-      />}
 
       {/* Denial / Revoke Reason Modal Sheet */}
       {can('approvals') && denyTarget && (

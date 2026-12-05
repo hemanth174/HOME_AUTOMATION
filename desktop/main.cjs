@@ -137,6 +137,34 @@ function isPrimaryAppUrl(value) {
   return Boolean(target && startUrl && target.origin === startUrl.origin);
 }
 
+ipcMain.handle('vikatech-meeting-notification', (event, payload = {}) => {
+  const window = senderMainWindow(event);
+  const senderUrl = event.senderFrame?.url || event.sender.getURL();
+  const target = safeUrl(payload.url);
+  if (
+    !window ||
+    !isPrimaryAppUrl(senderUrl) ||
+    !target ||
+    !isPrimaryAppUrl(target.href) ||
+    !/^\/meeting\/[A-Za-z0-9_-]{8,80}$/.test(target.pathname) ||
+    !Notification.isSupported()
+  ) return false;
+
+  const notification = new Notification({
+    title: String(payload.title || 'VikaTech meeting').slice(0, 100),
+    body: String(payload.body || 'A VikaTech meeting needs your attention.').slice(0, 240),
+    icon: iconPath(),
+  });
+  notification.on('click', () => {
+    if (!window.isDestroyed()) {
+      focusMainWindow();
+      window.loadURL(target.href).catch(() => {});
+    }
+  });
+  notification.show();
+  return true;
+});
+
 function isOAuthNavigation(value) {
   const target = safeUrl(value);
   if (!target || isPrimaryAppUrl(value)) return false;
@@ -763,8 +791,8 @@ function downloadFile(url, destination, redirectCount = 0) {
   });
 }
 
-function quoteCmd(value) {
-  return `"${String(value).replace(/"/g, '""')}"`;
+function quotePowerShell(value) {
+  return `'${String(value).replace(/'/g, "''")}'`;
 }
 
 function updateInstallerPath(update) {
@@ -783,29 +811,73 @@ function hasCompleteUpdateInstaller(installerPath) {
 
 function scheduleInstallerInstall(installerPath) {
   if (process.platform !== 'win32') {
-    shell.openPath(installerPath).catch(() => {});
-    return;
+    return shell.openPath(installerPath).then((error) => {
+      if (error) throw new Error(error);
+    });
   }
 
-  const scriptPath = path.join(app.getPath('temp'), `vikatech-update-${Date.now()}.cmd`);
+  const tempPath = app.getPath('temp');
+  const scriptPath = path.join(tempPath, `vikatech-update-${Date.now()}.ps1`);
+  const logPath = path.join(tempPath, 'vikatech-update-error.log');
   const appPath = process.execPath;
   const script = [
-    '@echo off',
-    'timeout /t 2 /nobreak >nul',
-    `start /wait "" ${quoteCmd(installerPath)} /S`,
-    `del /q ${quoteCmd(installerPath)}`,
-    `start "" ${quoteCmd(appPath)}`,
-    'del "%~f0"',
+    "$ErrorActionPreference = 'Stop'",
+    `$installerPath = ${quotePowerShell(installerPath)}`,
+    `$appPath = ${quotePowerShell(appPath)}`,
+    `$scriptPath = ${quotePowerShell(scriptPath)}`,
+    `$logPath = ${quotePowerShell(logPath)}`,
+    'Start-Sleep -Seconds 2',
+    'try {',
+    '  if (-not (Test-Path -LiteralPath $installerPath -PathType Leaf)) { throw "The downloaded installer is missing: $installerPath" }',
+    "  $install = Start-Process -FilePath $installerPath -ArgumentList '/S' -Wait -PassThru",
+    '  if ($install.ExitCode -ne 0) { throw "The installer exited with code $($install.ExitCode)." }',
+    '  Start-Process -FilePath $appPath',
+    '  Remove-Item -LiteralPath $installerPath -Force -ErrorAction SilentlyContinue',
+    '} catch {',
+    '  $_ | Out-String | Set-Content -LiteralPath $logPath -Encoding UTF8',
+    '  try {',
+    "    Add-Type -AssemblyName PresentationFramework",
+    '    [System.Windows.MessageBox]::Show("The VikaTech update did not finish. Your current version will reopen. Details: $logPath", "VikaTech update") | Out-Null',
+    '  } catch {}',
+    '  if (Test-Path -LiteralPath $appPath -PathType Leaf) { Start-Process -FilePath $appPath }',
+    '}',
+    'Start-Sleep -Milliseconds 500',
+    'Remove-Item -LiteralPath $scriptPath -Force -ErrorAction SilentlyContinue',
   ].join('\r\n');
   fs.writeFileSync(scriptPath, script, 'utf8');
-  const updater = spawn(process.env.ComSpec || 'cmd.exe', ['/d', '/c', quoteCmd(scriptPath)], {
-    detached: true,
-    stdio: 'ignore',
-    windowsHide: true,
+  return new Promise((resolve, reject) => {
+    let updater;
+    try {
+      updater = spawn('powershell.exe', [
+        '-NoLogo',
+        '-NoProfile',
+        '-NonInteractive',
+        '-ExecutionPolicy',
+        'Bypass',
+        '-File',
+        scriptPath,
+      ], {
+        detached: true,
+        stdio: 'ignore',
+        windowsHide: true,
+      });
+    } catch (error) {
+      fs.rm(scriptPath, { force: true }, () => {});
+      reject(error);
+      return;
+    }
+
+    updater.once('error', (error) => {
+      fs.rm(scriptPath, { force: true }, () => {});
+      reject(error);
+    });
+    updater.once('spawn', () => {
+      updater.unref();
+      isQuitting = true;
+      app.quit();
+      resolve();
+    });
   });
-  updater.unref();
-  isQuitting = true;
-  app.quit();
 }
 
 async function downloadAndInstallUpdate(update, { confirm = true } = {}) {
@@ -851,7 +923,7 @@ async function downloadAndInstallUpdate(update, { confirm = true } = {}) {
       defaultId: 0,
       cancelId: 1,
     });
-    if (result.response === 0) scheduleInstallerInstall(installerPath);
+    if (result.response === 0) await scheduleInstallerInstall(installerPath);
   } catch (error) {
     dialog.showMessageBox(mainWindow, {
       type: 'warning',

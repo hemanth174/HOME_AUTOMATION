@@ -7,6 +7,7 @@ import { supabase } from "@/lib/supabase";
 import {
   ensurePushSubscription,
   getNotificationPermission,
+  isNativeNotificationClient,
   isPushEnabledForUser,
   playNotificationTone,
   setPushEnabledForUser,
@@ -23,6 +24,8 @@ const TYPE_STYLES = {
   system: "bg-(--pg-brand-faint) text-(--pg-success) border-(--pg-brand-soft)",
   device_offline: "bg-red-500/10 text-red-400 border-red-500/20",
   device_online: "bg-emerald-500/10 text-emerald-400 border-emerald-500/20",
+  meeting_call: "bg-emerald-500/10 text-emerald-500 border-emerald-500/20",
+  meeting_started: "bg-sky-500/10 text-sky-500 border-sky-500/20",
 };
 
 function readAnnouncementIds() {
@@ -127,6 +130,8 @@ export default function FeatureNotificationBell({
               ...current.filter((item) => item.id !== notification.id),
             ].slice(0, 40));
 
+            if (notification.type === "meeting_call" || notification.type === "meeting_started") return;
+
             if (
               notification.data?.silentToast ||
               notification.data?.clientOriginated ||
@@ -215,6 +220,7 @@ export default function FeatureNotificationBell({
       setPushEnabled(result.ok);
       setIsPushBusy(false);
       if (!result.ok) setPushNote(`Background push unavailable: ${result.reason}.`);
+      else if (result.native) setPushNote("VikaTech can show meeting pop-ups while the app receives live events. Android needs cloud push setup for calls after the app is force-stopped.");
     }).catch(() => {
       if (!active) return;
       setPushEnabled(false);
@@ -293,7 +299,9 @@ export default function FeatureNotificationBell({
       setPushEnabledForUser(user.id, true);
       const result = await ensurePushSubscription();
       setPushEnabled(result.ok);
-      setPushNote(result.ok ? "" : `Background push unavailable: ${result.reason}.`);
+      setPushNote(result.ok && result.native
+        ? "VikaTech can show meeting pop-ups while the app receives live events. Android needs cloud push setup for calls after the app is force-stopped."
+        : result.ok ? "" : `Background push unavailable: ${result.reason}.`);
       if (!result.ok) setPushEnabledForUser(user.id, false);
     } catch {
       setPushEnabled(false);
@@ -425,7 +433,7 @@ export default function FeatureNotificationBell({
             <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-input px-3 py-2.5">
               <div className="min-w-0">
                 <p className="text-[11px] font-extrabold text-text">Background alerts on this device</p>
-                <p className="mt-0.5 text-[10px] leading-4 text-text-muted">{permission === "denied" ? "Blocked in browser settings" : permission === "unsupported" ? "Not supported in this browser" : pushEnabled ? "On, even when the app is closed" : "Off · turn on to receive browser alerts"}</p>
+                <p className="mt-0.5 text-[10px] leading-4 text-text-muted">{permission === "denied" ? "Blocked in device settings" : permission === "unsupported" ? "Not supported in this browser" : pushEnabled ? (isNativeNotificationClient() ? "On while VikaTech can receive live events" : "On, even when the app is closed") : "Off · turn on to receive browser alerts"}</p>
               </div>
               <button type="button" role="switch" aria-label="Background alerts on this device" aria-checked={pushEnabled} disabled={isPushBusy || !user || permission === "denied" || permission === "unsupported"} onClick={handlePushToggle} className={`relative h-8 w-14 shrink-0 rounded-full border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-50 ${pushEnabled ? "border-(--pg-control-on) bg-(--pg-control-on)" : "border-toggle-track bg-toggle-track"}`}>
                 <span className={`absolute top-1/2 h-6 w-6 -translate-y-1/2 rounded-full bg-white shadow transition-all ${pushEnabled ? "left-[calc(100%-1.75rem)]" : "left-1"}`}>{isPushBusy && <span className="absolute inset-1 animate-spin rounded-full border-2 border-accent/25 border-t-accent" />}</span>
