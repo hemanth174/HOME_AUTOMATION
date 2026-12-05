@@ -7,6 +7,7 @@ import {
   Copy,
   Download,
   FileText,
+  Hand,
   LoaderCircle,
   Mic,
   MicOff,
@@ -169,7 +170,7 @@ function useSpeakingIndicator(stream, audioEnabled) {
   return speaking;
 }
 
-function VideoFeed({ stream, muted = false, audioEnabled = true, label, avatarId, reactionId, cameraOff = false, fullScreen = false, compact = false, screenShare = false, className = '' }) {
+function VideoFeed({ stream, muted = false, audioEnabled = true, label, avatarId, reactionEvents = [], cameraOff = false, fullScreen = false, compact = false, screenShare = false, className = '' }) {
   const videoRef = useRef(null);
   const speaking = useSpeakingIndicator(stream, audioEnabled);
   useEffect(() => {
@@ -183,7 +184,7 @@ function VideoFeed({ stream, muted = false, audioEnabled = true, label, avatarId
         {speaking && <span className="absolute -inset-2 rounded-full border-2 border-emerald-400/70 animate-ping" />}
         <AvatarImage id={avatarId} size={64} className="relative z-10 h-16 w-16" />
       </div>}
-      {reactionId && VALID_REACTION_IDS.has(reactionId) && <span className="pointer-events-none absolute right-3 top-3 z-20 flex h-16 w-16 items-center justify-center rounded-full bg-black/35 p-2 shadow-lg backdrop-blur-sm meeting-reaction-pop"><Image src={`/meeting/reactions/${reactionId}.svg`} width={48} height={48} unoptimized alt="" aria-hidden="true" /></span>}
+      {reactionEvents.slice(-6).map((reaction) => VALID_REACTION_IDS.has(reaction.reactionId) && <span key={reaction.id} className={`pointer-events-none absolute bottom-7 z-20 flex items-center justify-center rounded-full bg-black/35 p-1.5 shadow-lg backdrop-blur-sm meeting-reaction-rise ${compact ? 'h-9 w-9' : 'h-12 w-12'}`} style={{ left: `${reaction.offset}%` }}><Image src={`/meeting/reactions/${reaction.reactionId}.svg`} width={compact ? 28 : 40} height={compact ? 28 : 40} unoptimized alt="" aria-hidden="true" /></span>)}
       <span className="absolute bottom-3 left-3 max-w-[calc(100%-24px)] truncate rounded-lg bg-black/55 px-2.5 py-1.5 text-[11px] font-bold text-white backdrop-blur">{label}</span>
       {speaking && <span aria-label="Speaking" title="Speaking" className="absolute right-3 top-3 z-10 flex h-7 items-end gap-1 rounded-full bg-black/55 px-2 py-1.5 backdrop-blur">
         <span className="h-2 w-1 animate-pulse rounded-full bg-emerald-300" />
@@ -218,6 +219,8 @@ export default function VikaMeetingRoom({
   onInvite,
   onConnected,
   onLeave,
+  onEnd,
+  onEndComplete,
   onNotice,
   onCopyLink,
   fullScreen = false,
@@ -233,7 +236,8 @@ export default function VikaMeetingRoom({
   const [avatarId, setAvatarId] = useState(DEFAULT_AVATAR_ID);
   const [avatarLoaded, setAvatarLoaded] = useState(false);
   const [reactionPickerOpen, setReactionPickerOpen] = useState(false);
-  const [reactionByUser, setReactionByUser] = useState({});
+  const [reactionEventsByUser, setReactionEventsByUser] = useState({});
+  const [raiseHandCards, setRaiseHandCards] = useState([]);
   const [sidePanel, setSidePanel] = useState('people');
   const [joining, setJoining] = useState(false);
   const [sharingPending, setSharingPending] = useState(false);
@@ -263,7 +267,12 @@ export default function VikaMeetingRoom({
   const avatarIdRef = useRef(avatarId);
   const reactionTimersRef = useRef(new Map());
   const showReactionRef = useRef(null);
+  const raiseHandCardsRef = useRef([]);
+  const raiseHandTimersRef = useRef(new Map());
+  const raiseHandAudioRef = useRef(null);
+  const showRaiseHandRef = useRef(null);
   const localStreamRef = useRef(null);
+  const micEnabledRef = useRef(micEnabled);
   const onConnectedRef = useRef(onConnected);
   const onLeaveRef = useRef(onLeave);
 
@@ -311,23 +320,79 @@ export default function VikaMeetingRoom({
     if (!avatarLoaded) return;
     try { window.localStorage.setItem('vikatech-meeting-avatar', avatarId); } catch {}
   }, [avatarId, avatarLoaded]);
-  showReactionRef.current = (userId, reactionId) => {
+  showReactionRef.current = (userId, reactionId, eventId) => {
     if (!userId || !VALID_REACTION_IDS.has(reactionId)) return;
-    const oldTimer = reactionTimersRef.current.get(userId);
-    if (oldTimer) window.clearTimeout(oldTimer);
-    setReactionByUser((current) => ({ ...current, [userId]: reactionId }));
+    const reactionEventId = String(eventId || `${userId}-${Date.now()}-${Math.random()}`);
+    const reactionEvent = { id: reactionEventId, reactionId, offset: 18 + Math.random() * 64 };
+    setReactionEventsByUser((current) => ({
+      ...current,
+      [userId]: [...(current[userId] || []), reactionEvent].slice(-6),
+    }));
     const timer = window.setTimeout(() => {
-      setReactionByUser((current) => {
-        if (current[userId] !== reactionId) return current;
+      setReactionEventsByUser((current) => {
+        const remaining = (current[userId] || []).filter((item) => item.id !== reactionEventId);
         const next = { ...current };
-        delete next[userId];
+        if (remaining.length) next[userId] = remaining;
+        else delete next[userId];
         return next;
       });
-      reactionTimersRef.current.delete(userId);
-    }, 1800);
-    reactionTimersRef.current.set(userId, timer);
+      reactionTimersRef.current.delete(reactionEventId);
+    }, 2200);
+    reactionTimersRef.current.set(reactionEventId, timer);
+  };
+  showRaiseHandRef.current = (payload) => {
+    if (!payload?.from) return;
+    const cardId = String(payload.id || `${payload.from}-${Date.now()}-${Math.random()}`);
+    const card = {
+      id: cardId,
+      name: String(payload.name || 'A participant').slice(0, 80),
+    };
+    const nextCards = [...raiseHandCardsRef.current, card];
+    const removedCards = nextCards.splice(0, Math.max(0, nextCards.length - 4));
+    for (const removed of removedCards) {
+      const timer = raiseHandTimersRef.current.get(removed.id);
+      if (timer) window.clearTimeout(timer);
+      raiseHandTimersRef.current.delete(removed.id);
+    }
+    raiseHandCardsRef.current = nextCards;
+    setRaiseHandCards(nextCards);
+
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (AudioContextClass) {
+      try {
+        let audioContext = raiseHandAudioRef.current;
+        if (!audioContext || audioContext.state === 'closed') {
+          audioContext = new AudioContextClass();
+          raiseHandAudioRef.current = audioContext;
+        }
+        if (audioContext.state === 'suspended') void audioContext.resume().catch(() => {});
+        const now = audioContext.currentTime;
+        const oscillator = audioContext.createOscillator();
+        const gain = audioContext.createGain();
+        oscillator.type = 'sine';
+        oscillator.frequency.setValueAtTime(740, now);
+        oscillator.frequency.setValueAtTime(988, now + 0.11);
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.exponentialRampToValueAtTime(0.07, now + 0.015);
+        gain.gain.setValueAtTime(0.07, now + 0.12);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.3);
+        oscillator.connect(gain);
+        gain.connect(audioContext.destination);
+        oscillator.start(now);
+        oscillator.stop(now + 0.31);
+      } catch {}
+    }
+
+    const timer = window.setTimeout(() => {
+      const remaining = raiseHandCardsRef.current.filter((item) => item.id !== cardId);
+      raiseHandCardsRef.current = remaining;
+      setRaiseHandCards(remaining);
+      raiseHandTimersRef.current.delete(cardId);
+    }, 3000);
+    raiseHandTimersRef.current.set(cardId, timer);
   };
   localStreamRef.current = localStream;
+  micEnabledRef.current = micEnabled;
   onConnectedRef.current = onConnected;
   onLeaveRef.current = onLeave;
 
@@ -337,6 +402,9 @@ export default function VikaMeetingRoom({
     screenTrackRef.current?.stop();
     for (const timer of reactionTimersRef.current.values()) window.clearTimeout(timer);
     reactionTimersRef.current.clear();
+    for (const timer of raiseHandTimersRef.current.values()) window.clearTimeout(timer);
+    raiseHandTimersRef.current.clear();
+    void raiseHandAudioRef.current?.close().catch(() => {});
     for (const url of attachmentUrlsRef.current) URL.revokeObjectURL(url);
   }, []);
 
@@ -363,7 +431,9 @@ export default function VikaMeetingRoom({
       setLocalStream(stream);
       setCameraEnabled(Boolean(cameraTrackRef.current));
       cameraEnabledRef.current = Boolean(cameraTrackRef.current);
-      setMicEnabled(stream.getAudioTracks().some((track) => track.enabled));
+      const hasEnabledMic = stream.getAudioTracks().some((track) => track.enabled);
+      micEnabledRef.current = hasEnabledMic;
+      setMicEnabled(hasEnabledMic);
     } catch (failure) {
       setError(failure.name === 'NotAllowedError' ? 'Allow microphone and camera access to join this call.' : failure.message || 'Could not start your camera and microphone.');
     } finally {
@@ -551,6 +621,7 @@ export default function VikaMeetingRoom({
           name: person?.name || 'VikaTech teammate',
           email: person?.email || '',
           avatarId: VALID_AVATAR_IDS.has(person?.avatarId) ? person.avatarId : DEFAULT_AVATAR_ID,
+          micEnabled: person?.micEnabled !== false,
           cameraEnabled: person?.cameraEnabled !== false,
           sharingScreen: person?.sharingScreen === true,
         }];
@@ -578,6 +649,9 @@ export default function VikaMeetingRoom({
         if (!payload?.from) return;
         const remoteId = String(payload.from);
         if (typeof payload.cameraEnabled === 'boolean') setRemoteCameraStates((current) => ({ ...current, [remoteId]: payload.cameraEnabled }));
+        if (typeof payload.micEnabled === 'boolean') {
+          setRemotePeople((current) => current.map((person) => person.id === remoteId ? { ...person, micEnabled: payload.micEnabled } : person));
+        }
         if (typeof payload.sharingScreen === 'boolean') {
           setRemotePeople((current) => current.map((person) => person.id === remoteId ? { ...person, sharingScreen: payload.sharingScreen } : person));
         }
@@ -588,18 +662,43 @@ export default function VikaMeetingRoom({
       .on('broadcast', { event: 'mute-all' }, ({ payload }) => {
         if (!live || payload?.from === String(currentUser.id)) return;
         localStreamRef.current?.getAudioTracks().forEach((track) => { track.enabled = false; });
+        micEnabledRef.current = false;
         setMicEnabled(false);
+        void channel.track({
+          userId: String(currentUser.id),
+          name: currentUser.name || currentUser.email,
+          email: currentUser.email,
+          avatarId: avatarIdRef.current,
+          micEnabled: false,
+          cameraEnabled: cameraEnabledRef.current,
+          sharingScreen: sharingScreenRef.current,
+          joinedAt: new Date().toISOString(),
+        });
+        void channel.send({
+          type: 'broadcast',
+          event: 'media-state',
+          payload: {
+            from: String(currentUser.id),
+            micEnabled: false,
+            cameraEnabled: cameraEnabledRef.current,
+            sharingScreen: sharingScreenRef.current,
+            avatarId: avatarIdRef.current,
+          },
+        });
         setError('The meeting host muted everyone. Turn your microphone back on when you are ready.');
       })
       .on('broadcast', { event: 'reaction' }, ({ payload }) => {
         if (live && payload?.from && payload.from !== String(currentUser.id)) {
-          showReactionRef.current?.(String(payload.from), payload.reactionId);
+          showReactionRef.current?.(String(payload.from), payload.reactionId, payload.id);
         }
+      })
+      .on('broadcast', { event: 'raise-hand' }, ({ payload }) => {
+        if (live && payload?.from) showRaiseHandRef.current?.(payload);
       })
       .on('broadcast', { event: 'room-ended' }, () => {
         if (live) {
           setError('The host ended this meeting.');
-          window.setTimeout(() => onLeaveRef.current?.(), 1200);
+          window.setTimeout(() => onLeaveRef.current?.({ endedByHost: true }), 1200);
         }
       })
       .on('presence', { event: 'sync' }, syncPresence)
@@ -610,6 +709,7 @@ export default function VikaMeetingRoom({
             name: currentUser.name || currentUser.email,
             email: currentUser.email,
             avatarId: avatarIdRef.current,
+            micEnabled: micEnabledRef.current,
             cameraEnabled: cameraEnabledRef.current,
             sharingScreen: sharingScreenRef.current,
             joinedAt: new Date().toISOString(),
@@ -633,7 +733,9 @@ export default function VikaMeetingRoom({
   const toggleMic = () => {
     const next = !micEnabled;
     localStream?.getAudioTracks().forEach((track) => { track.enabled = next; });
+    micEnabledRef.current = next;
     setMicEnabled(next);
+    announceMediaState(cameraEnabledRef.current, sharingScreenRef.current);
   };
 
   const announceMediaState = (videoEnabled, isSharing = sharingScreenRef.current) => {
@@ -644,6 +746,7 @@ export default function VikaMeetingRoom({
       event: 'media-state',
       payload: {
         from: String(currentUser.id),
+        micEnabled: micEnabledRef.current,
         cameraEnabled: videoEnabled,
         sharingScreen: isSharing,
         avatarId: avatarIdRef.current,
@@ -654,6 +757,7 @@ export default function VikaMeetingRoom({
       name: currentUser.name || currentUser.email,
       email: currentUser.email,
       avatarId: avatarIdRef.current,
+      micEnabled: micEnabledRef.current,
       cameraEnabled: videoEnabled,
       sharingScreen: isSharing,
       joinedAt: new Date().toISOString(),
@@ -818,17 +922,35 @@ export default function VikaMeetingRoom({
 
   const sendReaction = async (reactionId) => {
     if (!VALID_REACTION_IDS.has(reactionId)) return;
-    setReactionPickerOpen(false);
-    showReactionRef.current?.(String(currentUser.id), reactionId);
+    const id = globalThis.crypto?.randomUUID?.() || `reaction-${Date.now()}-${Math.random()}`;
+    showReactionRef.current?.(String(currentUser.id), reactionId, id);
     try {
       if (!channelRef.current) throw new Error('Join the meeting before sending a reaction.');
       await channelRef.current.send({
         type: 'broadcast',
         event: 'reaction',
-        payload: { from: String(currentUser.id), reactionId },
+        payload: { id, from: String(currentUser.id), reactionId },
       });
     } catch (failure) {
       setError(failure.message || 'Could not send that reaction.');
+    }
+  };
+
+  const raiseHand = async () => {
+    if (!channelRef.current) {
+      setError('Join the meeting before raising your hand.');
+      return;
+    }
+    const payload = {
+      id: globalThis.crypto?.randomUUID?.() || `raise-hand-${Date.now()}-${Math.random()}`,
+      from: String(currentUser.id),
+      name: currentUser.name || currentUser.email || 'A participant',
+    };
+    showRaiseHandRef.current?.(payload);
+    try {
+      await channelRef.current.send({ type: 'broadcast', event: 'raise-hand', payload });
+    } catch (failure) {
+      setError(failure.message || 'Could not raise your hand.');
     }
   };
 
@@ -837,6 +959,7 @@ export default function VikaMeetingRoom({
     if (!channel) return;
     const payload = {
       from: String(currentUser.id),
+      micEnabled: micEnabledRef.current,
       cameraEnabled: cameraEnabledRef.current,
       sharingScreen: sharingScreenRef.current,
       avatarId,
@@ -847,6 +970,7 @@ export default function VikaMeetingRoom({
       name: currentUser.name || currentUser.email,
       email: currentUser.email,
       avatarId,
+      micEnabled: micEnabledRef.current,
       cameraEnabled: cameraEnabledRef.current,
       sharingScreen: sharingScreenRef.current,
       joinedAt: new Date().toISOString(),
@@ -920,11 +1044,33 @@ export default function VikaMeetingRoom({
     localStreamRef.current?.getTracks().forEach((track) => track.stop());
     cameraTrackRef.current?.stop();
     screenTrackRef.current?.stop();
-    if (canManage) {
-      try { await channelRef.current?.send({ type: 'broadcast', event: 'room-ended', payload: { hostId: currentUser.id } }); } catch {}
-    }
     try { await channelRef.current?.untrack(); } catch {}
     await onLeave?.();
+  };
+
+  const endMeetingForEveryone = async () => {
+    if (!isHost || leaving) return;
+    if (!window.confirm('End this meeting for everyone?')) return;
+    setLeaving(true);
+    setError('');
+    try {
+      const endedMeeting = await onEnd?.();
+      try {
+        await channelRef.current?.send({
+          type: 'broadcast',
+          event: 'room-ended',
+          payload: { hostId: String(currentUser.id) },
+        });
+      } catch {}
+      try { await channelRef.current?.untrack(); } catch {}
+      localStreamRef.current?.getTracks().forEach((track) => track.stop());
+      cameraTrackRef.current?.stop();
+      screenTrackRef.current?.stop();
+      await onEndComplete?.(endedMeeting);
+    } catch (failure) {
+      setLeaving(false);
+      setError(failure.message || 'Could not end the meeting for everyone.');
+    }
   };
 
 
@@ -979,25 +1125,32 @@ export default function VikaMeetingRoom({
       </header>
 
       <div className={fullScreen ? `relative grid min-h-0 min-w-0 flex-1 gap-2 overflow-hidden p-2 transition-[grid-template-columns] duration-300 ease-in-out sm:gap-3 sm:p-4 ${panelOpen ? 'lg:grid-cols-[minmax(0,1fr)_320px]' : ''}` : `grid min-h-[430px] gap-3 p-3 transition-[grid-template-columns] duration-300 ease-in-out sm:p-4 ${panelOpen ? 'lg:grid-cols-[minmax(0,1fr)_320px]' : ''}`}>
-        <div onDoubleClick={() => void toggleRoomFullscreen()} onTouchEnd={handleVideoTouchEnd} className={presentationLayout ? 'relative grid h-full min-h-0 min-w-0 grid-cols-1 grid-rows-[minmax(0,1fr)_auto] gap-2 overflow-hidden touch-manipulation lg:grid-cols-[190px_minmax(0,1fr)] lg:grid-rows-1' : fullScreen ? 'relative grid h-full min-h-0 min-w-0 content-center gap-2 overflow-hidden touch-manipulation transition-[grid-template-columns,grid-template-rows] duration-300 ease-in-out sm:gap-3' : 'grid content-center gap-3 touch-manipulation transition-[grid-template-columns,grid-template-rows] duration-300 ease-in-out'} style={presentationLayout ? undefined : { gridTemplateColumns: `repeat(${videoTileColumns}, minmax(0, 1fr))`, ...(fullScreen ? { gridTemplateRows: `repeat(${videoTileRows}, minmax(0, 1fr))` } : {}) }}>
+        <div onDoubleClick={() => void toggleRoomFullscreen()} onTouchEnd={handleVideoTouchEnd} className={presentationLayout ? 'relative grid h-full min-h-0 min-w-0 grid-cols-1 grid-rows-[minmax(0,1fr)_auto] gap-2 overflow-hidden touch-manipulation lg:grid-cols-[190px_minmax(0,1fr)] lg:grid-rows-1' : fullScreen ? 'relative grid h-full min-h-0 min-w-0 content-center gap-2 overflow-hidden touch-manipulation transition-[grid-template-columns,grid-template-rows] duration-300 ease-in-out sm:gap-3' : 'relative grid content-center gap-3 touch-manipulation transition-[grid-template-columns,grid-template-rows] duration-300 ease-in-out'} style={presentationLayout ? undefined : { gridTemplateColumns: `repeat(${videoTileColumns}, minmax(0, 1fr))`, ...(fullScreen ? { gridTemplateRows: `repeat(${videoTileRows}, minmax(0, 1fr))` } : {}) }}>
           {presentationLayout ? <>
             <aside className="flex min-h-0 flex-row gap-2 overflow-x-auto overflow-y-hidden pb-1 lg:flex-col lg:overflow-x-hidden lg:overflow-y-auto lg:pr-1">
-              <VideoFeed compact stream={sharingScreen ? null : localStream} muted label={`${currentUser.name || currentUser.email} (you)`} avatarId={avatarId} reactionId={reactionByUser[String(currentUser.id)]} cameraOff={!cameraEnabled || sharingScreen} />
-              {remotePeople.map((person) => <VideoFeed compact key={person.id} stream={person.sharingScreen ? null : remoteFeeds[person.id]?.stream || null} label={person.name} avatarId={person.avatarId} reactionId={reactionByUser[person.id]} cameraOff={person.sharingScreen || remoteCameraStates[person.id] === false} />)}
+              <VideoFeed compact stream={sharingScreen ? null : localStream} muted label={`${currentUser.name || currentUser.email} (you)`} avatarId={avatarId} reactionEvents={reactionEventsByUser[String(currentUser.id)] || []} cameraOff={!cameraEnabled || sharingScreen} />
+              {remotePeople.map((person) => <VideoFeed compact key={person.id} stream={person.sharingScreen ? null : remoteFeeds[person.id]?.stream || null} label={person.name} avatarId={person.avatarId} reactionEvents={reactionEventsByUser[person.id] || []} cameraOff={person.sharingScreen || remoteCameraStates[person.id] === false} />)}
             </aside>
             <div className="relative min-h-0 min-w-0 overflow-hidden rounded-xl bg-black sm:rounded-2xl">
-              <VideoFeed fullScreen stream={presenter.stream} muted={presenter.local} audioEnabled={!presenter.local} label={`Screen shared by ${presenter.local ? 'you' : presenter.name}`} avatarId={presenter.avatarId} reactionId={reactionByUser[presenter.id]} cameraOff={!presenter.stream} screenShare />
+              <VideoFeed fullScreen stream={presenter.stream} muted={presenter.local} audioEnabled={!presenter.local} label={`Screen shared by ${presenter.local ? 'you' : presenter.name}`} avatarId={presenter.avatarId} reactionEvents={reactionEventsByUser[presenter.id] || []} cameraOff={!presenter.stream} screenShare />
               {!presenter.stream && <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center text-xs font-bold text-white/70">Loading shared screen…</div>}
             </div>
           </> : <>
-            <VideoFeed fullScreen={fullScreen} stream={localStream} muted audioEnabled={micEnabled} label={(currentUser.name || currentUser.email) + (isHost ? ' · Host' : ' · You')} avatarId={avatarId} reactionId={reactionByUser[String(currentUser.id)]} cameraOff={!cameraEnabled && !sharingScreen} screenShare={sharingScreen} />
+            <VideoFeed fullScreen={fullScreen} stream={localStream} muted audioEnabled={micEnabled} label={(currentUser.name || currentUser.email) + (isHost ? ' · Host' : ' · You')} avatarId={avatarId} reactionEvents={reactionEventsByUser[String(currentUser.id)] || []} cameraOff={!cameraEnabled && !sharingScreen} screenShare={sharingScreen} />
             {remoteTiles.map(([id, participant]) => {
               const person = remotePeople.find((item) => item.id === id);
-              return <VideoFeed fullScreen={fullScreen} key={id} stream={participant.stream} label={participant.name} avatarId={person?.avatarId} reactionId={reactionByUser[id]} cameraOff={remoteCameraStates[id] === false} screenShare={person?.sharingScreen} />;
+              return <VideoFeed fullScreen={fullScreen} key={id} stream={participant.stream} label={participant.name} avatarId={person?.avatarId} reactionEvents={reactionEventsByUser[id] || []} cameraOff={remoteCameraStates[id] === false} screenShare={person?.sharingScreen} />;
             })}
             {remoteTiles.length === 0 && fullScreen && <div className="pointer-events-none absolute left-1/2 top-4 z-10 -translate-x-1/2 rounded-full bg-black/55 px-3 py-1.5 text-[10px] font-bold text-white backdrop-blur">Waiting for your team to join</div>}
             {!fullScreen && remoteTiles.length === 0 && <div className="flex aspect-video min-h-[180px] flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white px-5 text-center dark:border-white/15 dark:bg-[#1b2129]"><Users size={22} className="text-slate-400 dark:text-white/35" /><p className="mt-2 text-xs font-bold text-slate-700 dark:text-white/75">Waiting for your team</p><p className="mt-1 text-[10px] text-slate-500 dark:text-white/40">Invite an admin to join the room.</p></div>}
           </>}
+          {raiseHandCards.length > 0 && <div aria-live="polite" className="pointer-events-none absolute bottom-2 left-1/2 z-30 flex w-[min(92%,360px)] -translate-x-1/2 flex-col gap-1.5 sm:bottom-4">
+            {raiseHandCards.map((card) => <div key={card.id} className="meeting-raise-hand-toast flex items-center gap-3 rounded-2xl border border-amber-200/80 bg-white/95 px-3 py-2.5 text-slate-900 shadow-xl backdrop-blur-md dark:border-amber-300/20 dark:bg-[#202630]/95 dark:text-white">
+              <span aria-hidden="true" className="text-2xl leading-none">🙋</span>
+              <div className="min-w-0 flex-1"><p className="truncate text-[11px] font-black">{card.name}</p><p className="text-[10px] text-slate-600 dark:text-white/60">raised a hand</p></div>
+              <span aria-hidden="true" className="text-xl leading-none">✋</span>
+            </div>)}
+          </div>}
         </div>
 
         {panelOpen && <aside className={`flex min-h-0 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white animate-slide-up transition-[opacity,transform] duration-300 ease-out dark:border-white/10 dark:bg-[#191f27] ${fullScreen ? 'absolute inset-x-2 bottom-2 top-1/4 z-20 shadow-2xl lg:relative lg:inset-auto lg:col-start-2 lg:row-start-1 lg:w-[320px]' : 'min-h-[300px]'}`}>
@@ -1006,8 +1159,8 @@ export default function VikaMeetingRoom({
 
           {sidePanel === 'people' ? <div className="flex-1 overflow-y-auto p-3.5 animate-fade-in">
             <div className="flex items-center justify-between"><h3 className="text-xs font-black">In this call</h3><span className="rounded-full bg-slate-100 px-2 py-1 text-[9px] font-black text-slate-600 dark:bg-white/10 dark:text-white/75">{1 + remotePeople.length}</span></div>
-            <div className="mt-3 flex items-center gap-2.5 rounded-xl bg-slate-100 p-2.5 dark:bg-white/[.04]"><span className="flex h-8 w-8 items-center justify-center rounded-full bg-violet-100 text-[10px] font-black text-violet-900 dark:bg-[#6c596f] dark:text-white">{initials(currentUser.name, currentUser.email)}</span><div className="min-w-0"><p className="truncate text-[11px] font-bold">{currentUser.name || currentUser.email} (you)</p><p className="text-[9px] text-slate-500 dark:text-white/40">{isHost ? 'Meeting host' : 'In the call'}</p></div></div>
-            {remotePeople.map((person) => <div key={person.id} className="mt-2 flex items-center gap-2.5 rounded-xl bg-slate-100 p-2.5 dark:bg-white/[.04]"><span className="flex h-8 w-8 items-center justify-center rounded-full bg-sky-100 text-[10px] font-black text-sky-900 dark:bg-[#3b6176] dark:text-white">{initials(person.name, person.email)}</span><div className="min-w-0"><p className="truncate text-[11px] font-bold">{person.name}</p><p className="text-[9px] text-emerald-700 dark:text-emerald-300">Connected</p></div></div>)}
+            <div className="mt-3 flex items-center gap-2.5 rounded-xl bg-slate-100 p-2.5 dark:bg-white/[.04]"><span className="flex h-8 w-8 items-center justify-center rounded-full bg-violet-100 text-[10px] font-black text-violet-900 dark:bg-[#6c596f] dark:text-white">{initials(currentUser.name, currentUser.email)}</span><div className="min-w-0 flex-1"><p className="truncate text-[11px] font-bold">{currentUser.name || currentUser.email} (you)</p><p className="text-[9px] text-slate-500 dark:text-white/40">{isHost ? 'Meeting host' : 'In the call'}</p></div><span title={micEnabled ? 'Microphone on' : 'Microphone muted'} aria-label={micEnabled ? 'Microphone on' : 'Microphone muted'} className={micEnabled ? 'text-emerald-700 dark:text-emerald-300' : 'text-red-600 dark:text-red-300'}>{micEnabled ? <Mic size={15} /> : <MicOff size={15} />}</span></div>
+            {remotePeople.map((person) => <div key={person.id} className="mt-2 flex items-center gap-2.5 rounded-xl bg-slate-100 p-2.5 dark:bg-white/[.04]"><span className="flex h-8 w-8 items-center justify-center rounded-full bg-sky-100 text-[10px] font-black text-sky-900 dark:bg-[#3b6176] dark:text-white">{initials(person.name, person.email)}</span><div className="min-w-0 flex-1"><p className="truncate text-[11px] font-bold">{person.name}</p><p className="text-[9px] text-emerald-700 dark:text-emerald-300">Connected</p></div><span title={person.micEnabled ? 'Microphone on' : 'Microphone muted'} aria-label={person.micEnabled ? 'Microphone on' : 'Microphone muted'} className={person.micEnabled ? 'text-emerald-700 dark:text-emerald-300' : 'text-red-600 dark:text-red-300'}>{person.micEnabled ? <Mic size={15} /> : <MicOff size={15} />}</span></div>)}
             {(invitees || []).filter((person) => person.id !== currentUser.id).length > 0 && <><p className="mb-1 mt-4 text-[9px] font-black uppercase tracking-[.16em] text-slate-500 dark:text-white/45">Invite team</p>{invitees.filter((person) => person.id !== currentUser.id).map((person) => {
               const status = inviteStatuses?.[person.email];
               const isBusy = status?.busy || status?.status === 'calling';
@@ -1038,12 +1191,14 @@ export default function VikaMeetingRoom({
         <button type="button" onClick={() => void toggleCamera()} aria-label={sharingScreen ? 'Camera paused while presenting' : cameraEnabled ? 'Turn camera off' : 'Turn camera on'} title={sharingScreen ? 'Camera is paused while presenting' : undefined} disabled={cameraPending || !localStream || sharingScreen} className={"flex h-10 w-10 items-center justify-center rounded-full border disabled:cursor-not-allowed disabled:opacity-40 sm:h-11 sm:w-11 " + (cameraEnabled ? 'border-slate-300 bg-slate-100 text-slate-800 hover:bg-slate-200 dark:border-white/15 dark:bg-white/[.08] dark:text-white dark:hover:bg-white/[.15]' : 'border-red-400/30 bg-red-600 text-white')}>{cameraPending ? <LoaderCircle size={16} className="animate-spin" /> : cameraEnabled ? <Video size={17} /> : <VideoOff size={17} />}</button>
         <button type="button" onClick={() => void toggleScreenShare()} aria-label={sharingScreen ? 'Stop presenting' : 'Present screen'} disabled={sharingPending || !localStream} className={"flex h-11 w-11 items-center justify-center rounded-full border disabled:cursor-not-allowed disabled:opacity-40 " + (sharingScreen ? 'border-emerald-300/30 bg-emerald-700 text-white dark:bg-emerald-600' : 'border-slate-300 bg-slate-100 text-slate-800 hover:bg-slate-200 dark:border-white/15 dark:bg-white/[.08] dark:text-white dark:hover:bg-white/[.15]')}>{sharingPending ? <LoaderCircle size={16} className="animate-spin" /> : <MonitorUp size={17} />}</button>
         {canManage && <button type="button" onClick={() => void muteEveryone()} aria-label="Mute all participants" title="Mute all participants" className="flex h-10 w-10 items-center justify-center rounded-full border border-red-400/30 bg-red-600 text-white hover:bg-red-700 sm:h-11 sm:w-11"><VolumeX size={17} /></button>}
+        <button type="button" onClick={() => void raiseHand()} aria-label="Raise hand" title="Raise hand" className="flex h-11 w-11 items-center justify-center rounded-full border border-amber-300 bg-amber-50 text-slate-900 hover:bg-amber-100 dark:border-amber-300/20 dark:bg-amber-300/[.08] dark:text-white dark:hover:bg-amber-300/15"><Hand size={18} /></button>
         <div className="relative"><button type="button" onClick={() => setReactionPickerOpen((open) => !open)} aria-label="Choose a meeting reaction" aria-expanded={reactionPickerOpen} className={"flex h-10 w-10 items-center justify-center rounded-full border sm:h-11 sm:w-11 " + (reactionPickerOpen ? 'border-emerald-300/30 bg-emerald-700 text-white dark:bg-emerald-600' : 'border-slate-300 bg-slate-100 text-slate-800 hover:bg-slate-200 dark:border-white/15 dark:bg-white/[.08] dark:text-white dark:hover:bg-white/[.15]')}><Smile size={17} /></button>
           {reactionPickerOpen && <div className="absolute bottom-12 left-1/2 z-40 flex -translate-x-1/2 gap-1.5 rounded-2xl border border-slate-200 bg-white p-2 shadow-2xl animate-fade-in dark:border-white/10 dark:bg-[#202630]" role="group" aria-label="Send a meeting reaction">{MEETING_REACTIONS.map((reaction) => <button key={reaction.id} type="button" onClick={() => void sendReaction(reaction.id)} aria-label={reaction.label} title={reaction.label} className="flex h-10 w-10 items-center justify-center rounded-xl transition hover:-translate-y-1 hover:scale-110 hover:bg-slate-100 active:scale-95 dark:hover:bg-white/10"><Image src={`/meeting/reactions/${reaction.id}.svg`} width={28} height={28} unoptimized alt="" aria-hidden="true" /></button>)}</div>}
         </div>
         <button type="button" onClick={() => setSidePanel((current) => current === 'people' ? '' : 'people')} aria-label="Toggle people panel" aria-pressed={sidePanel === 'people'} className={"flex h-10 w-10 items-center justify-center rounded-full border sm:h-11 sm:w-11 " + (sidePanel === 'people' ? 'border-emerald-300/30 bg-emerald-700 text-white dark:bg-emerald-600' : 'border-slate-300 bg-slate-100 text-slate-800 hover:bg-slate-200 dark:border-white/15 dark:bg-white/[.08] dark:text-white dark:hover:bg-white/[.15]')}><Users size={17} /></button>
         <button type="button" onClick={() => setSidePanel((current) => current === 'chat' ? '' : 'chat')} aria-label="Toggle meeting chat" aria-pressed={sidePanel === 'chat'} className={"flex h-11 w-11 items-center justify-center rounded-full border " + (sidePanel === 'chat' ? 'border-emerald-300/30 bg-emerald-700 text-white dark:bg-emerald-600' : 'border-slate-300 bg-slate-100 text-slate-800 hover:bg-slate-200 dark:border-white/15 dark:bg-white/[.08] dark:text-white dark:hover:bg-white/[.15]')}><MessageCircle size={17} /></button>
         <button type="button" onClick={() => void leaveCall()} disabled={leaving} aria-label="Leave call" className="flex h-11 items-center justify-center gap-2 rounded-full bg-red-600 px-4 text-xs font-black text-white hover:bg-red-700 disabled:opacity-60">{leaving ? <LoaderCircle size={16} className="animate-spin" /> : <PhoneOff size={16} />} <span className="hidden sm:inline">{leaving ? 'Leaving…' : 'Leave'}</span></button>
+        {isHost && <button type="button" onClick={() => void endMeetingForEveryone()} disabled={leaving} aria-label="End meeting for everyone" title="End meeting for everyone" className="flex h-11 items-center justify-center gap-2 rounded-full border border-red-700 bg-red-800 px-3 text-[10px] font-black text-white hover:bg-red-900 disabled:opacity-60"><PhoneOff size={15} /><span className="hidden sm:inline">End for all</span></button>}
       </footer>
     </section>
   );

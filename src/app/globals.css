@@ -19,6 +19,33 @@
   will-change: transform, opacity;
 }
 
+@keyframes meeting-reaction-rise {
+  0% { opacity: 0; transform: translate3d(0, 28px, 0) scale(.62) rotate(-8deg); }
+  14% { opacity: 1; transform: translate3d(0, 0, 0) scale(1.12) rotate(3deg); }
+  28% { opacity: 1; transform: translate3d(0, -10px, 0) scale(1) rotate(0); }
+  78% { opacity: 1; transform: translate3d(0, -82px, 0) scale(1); }
+  100% { opacity: 0; transform: translate3d(0, -138px, 0) scale(.78); }
+}
+
+.meeting-reaction-rise {
+  animation: meeting-reaction-rise 2.2s cubic-bezier(.2,.75,.3,1) both;
+  will-change: transform, opacity;
+}
+
+@keyframes meeting-raise-hand-toast {
+  0% { opacity: 0; transform: translate3d(0, 40px, 0) scale(.96); }
+  14% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+  88% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+  100% { opacity: 0; transform: translate3d(0, -8px, 0) scale(.98); }
+}
+
+.meeting-raise-hand-toast {
+  animation: meeting-raise-hand-toast 3s cubic-bezier(.2,.75,.3,1) both;
+  will-change: transform, opacity;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .meeting-reaction-pop { animation: none; opacity: 1; transform: translateY(0) scale(1); }
+  .meeting-reaction-pop,
+  .meeting-reaction-rise,
+  .meeting-raise-hand-toast { animation: none; opacity: 1; transform: none; }
 }

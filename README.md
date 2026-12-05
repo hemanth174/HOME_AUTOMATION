@@ -118,6 +118,33 @@ For calls across restrictive networks, create a TURN key in Cloudflare under **R
 
 If you run your own Coturn-compatible server instead, configure `TURN_URL` and `TURN_SECRET`. Do not mix the Cloudflare key secret with the self-hosted `TURN_SECRET` setting.
 
+#### Run Coturn with Docker Compose
+
+This repository includes a Coturn service for self-hosted WebRTC relay. On the
+Linux server that will host TURN, copy `.env.turn.example` to `.env.turn`, set a
+long random `TURN_SECRET`, and replace `TURN_EXTERNAL_IP` with the server's
+public IP. Keep `.env.turn` private. Start Coturn from the repository root:
+
+```bash
+docker compose --env-file .env.turn -f docker-compose.turn.yml up -d
+```
+
+Allow inbound **UDP and TCP 3478** plus **UDP 49160–49200** in the cloud firewall
+and host firewall. The relay ports must be forwarded to the same ports. If the
+server is behind NAT, set `TURN_EXTERNAL_IP` in Coturn's `public-ip/private-ip`
+format using the container's private address, and keep the port mapping
+unchanged. Coturn needs a publicly reachable address; Docker by itself cannot
+make a local-only or firewalled machine reachable from outside.
+
+In Vercel, set the server-side `TURN_SECRET` to the same value as `.env.turn` and
+set `TURN_URL` to both client transports, for example
+`turn:turn.example.com:3478?transport=udp,turn:turn.example.com:3478?transport=tcp`.
+Use a DNS-only record for the TURN hostname; a regular HTTP proxy does not relay
+TURN media ports. Redeploy the web app after saving the environment variables.
+The Coturn Compose service uses the official image and publishes the listener and
+bounded relay-port range documented by the project. Calls still need a reachable
+public TURN host and matching server-side credentials.
+
 ### Feature announcements
 
 Run `supabase_feature_announcements.sql` once in Supabase, then publish an update to every registered user with:

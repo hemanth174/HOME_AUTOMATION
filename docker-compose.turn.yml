@@ -1,0 +1,28 @@
+services:
+  coturn:
+    image: coturn/coturn:4.19.2-r0
+    container_name: vikatech-coturn
+    restart: unless-stopped
+    command:
+      - -n
+      - --log-file=stdout
+      - --listening-port=3478
+      - --min-port=49160
+      - --max-port=49200
+      - --fingerprint
+      - --use-auth-secret
+      - --static-auth-secret=${TURN_SECRET:?Set TURN_SECRET in .env.turn}
+      - --realm=${TURN_REALM:-turn.vikatech.example}
+      - --external-ip=${TURN_EXTERNAL_IP:?Set TURN_EXTERNAL_IP in .env.turn}
+      - --no-multicast-peers
+      - --no-cli
+      - --no-tls
+    ports:
+      - "3478:3478/udp"
+      - "3478:3478/tcp"
+      - "49160-49200:49160-49200/udp"
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
