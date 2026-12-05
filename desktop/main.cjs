@@ -18,7 +18,7 @@ const { URL } = require('node:url');
 
 const APP_NAME = 'VikaTech';
 const WINDOW_TITLE = 'VikaTech | Smart Home Automation';
-const TITLEBAR_HEIGHT = 38;
+const TITLEBAR_HEIGHT = 34;
 const DEFAULT_URL = 'https://home-automation-mauve-one.vercel.app/';
 const DEFAULT_UPDATE_URL = 'https://api.github.com/repos/hemanth174/HOME_AUTOMATION/releases/latest';
 const START_URL = process.env.VIKATECH_URL || DEFAULT_URL;

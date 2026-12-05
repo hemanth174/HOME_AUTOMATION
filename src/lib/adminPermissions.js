@@ -1,5 +1,6 @@
 export const ADMIN_FEATURES = [
   { key: 'support', label: 'Support queue', detail: 'Read, reply, claim, and update customer tickets', tab: 'support' },
+  { key: 'meetings', label: 'Project meetings', detail: 'Create VikaTech meeting rooms and invite active admin team members', tab: 'meetings' },
   { key: 'support_create', label: 'Create support issues', detail: 'Open a new issue from the admin support queue', requires: 'support' },
   { key: 'support_delete', label: 'Delete and restore tickets', detail: 'Move tickets to Deleted and restore them', requires: 'support' },
   { key: 'orders_view', label: 'Order summaries', detail: 'Read customer and order progress', tab: 'orders' },
@@ -13,12 +14,15 @@ export const ADMIN_FEATURES = [
 ];
 
 export const ADMIN_FEATURE_KEYS = ADMIN_FEATURES.map((feature) => feature.key);
-export const DEFAULT_SUB_ADMIN_PERMISSIONS = Object.freeze({ support: true, orders_view: true });
+export const DEFAULT_SUB_ADMIN_PERMISSIONS = Object.freeze({ support: true, orders_view: true, meetings: true });
 
 export function normalizeAdminPermissions(value) {
   const source = value && typeof value === 'object' && !Array.isArray(value)
     ? value : DEFAULT_SUB_ADMIN_PERMISSIONS;
-  return Object.fromEntries(ADMIN_FEATURE_KEYS.map((key) => [key, source[key] === true]));
+  return Object.fromEntries(ADMIN_FEATURE_KEYS.map((key) => [
+    key,
+    source[key] === true || (key === 'meetings' && source[key] === undefined),
+  ]));
 }
 
 export function hasAdminPermission(role, permissions, feature) {

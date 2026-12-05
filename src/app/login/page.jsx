@@ -10,6 +10,13 @@ import { Eye, EyeOff, ArrowLeft, Zap, Timer, Activity } from 'lucide-react';
 import SignupForm from '@/components/SignupForm';
 import ForgotQuestionsForm from '@/components/ForgotQuestionsForm';
 import LoginForm from './LoginForm';
+import {
+  isNativeOAuthCallbackUrl,
+  isNativeShell,
+  NATIVE_OAUTH_CALLBACK_EVENT,
+  NATIVE_OAUTH_CALLBACK_STORAGE_KEY,
+  NATIVE_OAUTH_REDIRECT_URL,
+} from '@/lib/nativeOAuth';
 
 const SECURITY_QUESTIONS = [
   "What is your pet's name?",
@@ -19,7 +26,11 @@ const SECURITY_QUESTIONS = [
   "What was your first school?",
 ];
 
-const getAuthRedirectUrl = () => window.location.origin;
+const getAuthRedirectUrl = () => (
+  isNativeShell() ? NATIVE_OAUTH_REDIRECT_URL : window.location.origin
+);
+
+const getWebRedirectUrl = () => window.location.origin;
 
 const OAUTH_FLAG_KEY = 'vt_oauth_started';
 
@@ -49,6 +60,37 @@ const routeForApproval = (approval, email, staffAccess = false) => {
     return '/';
   }
   return '/pending';
+};
+
+const routeAuthenticatedSession = async (session) => {
+  let destination = '/pending';
+  if (session?.access_token) {
+    try {
+      const response = await fetch('/api/account/status', {
+        cache: 'no-store',
+        headers: { Authorization: `Bearer ${session.access_token}` },
+      });
+      if (response.ok) {
+        const payload = await response.json();
+        destination = routeForApproval(payload.approval, session.user?.email, payload.staff_access);
+      }
+    } catch {
+      destination = '/pending';
+    }
+  }
+  clearOAuthStarted();
+  window.location.replace(destination);
+};
+
+const nativeOAuthError = (url) => {
+  try {
+    const parsed = new URL(url);
+    const params = new URLSearchParams(parsed.search);
+    const hash = new URLSearchParams(parsed.hash.replace(/^#/, ''));
+    return params.get('error_description') || params.get('error') || hash.get('error_description') || hash.get('error');
+  } catch {
+    return null;
+  }
 };
 
 export default function LoginPage() {
@@ -82,6 +124,70 @@ export default function LoginPage() {
     return typeof unsubscribe === 'function' ? unsubscribe : undefined;
   }, []);
 
+  useEffect(() => {
+    if (!isNativeShell()) return undefined;
+
+    let active = true;
+    const handleNativeCallback = async ({ url }) => {
+      if (!active || !isNativeOAuthCallbackUrl(url)) return;
+      try {
+        sessionStorage.removeItem(NATIVE_OAUTH_CALLBACK_STORAGE_KEY);
+      } catch {}
+      setError('');
+      setOauthProvider('native');
+      try {
+        const callbackError = nativeOAuthError(url);
+        if (callbackError) throw new Error(decodeURIComponent(callbackError.replace(/\+/g, ' ')));
+
+        const parsed = new URL(url);
+        const params = new URLSearchParams(parsed.search);
+        const hash = new URLSearchParams(parsed.hash.replace(/^#/, ''));
+        const code = params.get('code');
+        if (code) {
+          const { error: exchangeError } = await supabase.auth.exchangeCodeForSession(code);
+          if (exchangeError) throw exchangeError;
+        } else {
+          const accessToken = hash.get('access_token') || params.get('access_token');
+          const refreshToken = hash.get('refresh_token') || params.get('refresh_token');
+          if (!accessToken || !refreshToken) {
+            throw new Error('The sign-in provider did not return a complete session. Please try again.');
+          }
+          const { error: sessionError } = await supabase.auth.setSession({
+            access_token: accessToken,
+            refresh_token: refreshToken,
+          });
+          if (sessionError) throw sessionError;
+        }
+
+        const { data: { session } } = await supabase.auth.getSession();
+        if (!session) throw new Error('The sign-in session could not be restored in VikaTech.');
+        await routeAuthenticatedSession(session);
+      } catch (err) {
+        if (!active) return;
+        clearOAuthStarted();
+        setOauthProvider(null);
+        setError(err?.message || 'Could not finish sign-in in the VikaTech app.');
+      }
+    };
+
+    const handleCallbackEvent = (event) => {
+      void handleNativeCallback(event.detail || {});
+    };
+    window.addEventListener(NATIVE_OAUTH_CALLBACK_EVENT, handleCallbackEvent);
+    try {
+      const pendingUrl = sessionStorage.getItem(NATIVE_OAUTH_CALLBACK_STORAGE_KEY);
+      if (pendingUrl) {
+        sessionStorage.removeItem(NATIVE_OAUTH_CALLBACK_STORAGE_KEY);
+        void handleNativeCallback({ url: pendingUrl });
+      }
+    } catch {}
+
+    return () => {
+      active = false;
+      window.removeEventListener(NATIVE_OAUTH_CALLBACK_EVENT, handleCallbackEvent);
+    };
+  }, []);
+
   // Security questions lock & recovery override states
   const [failedAttempts, setFailedAttempts] = useState(0);
   const [recoveryCode, setRecoveryCode] = useState('');
@@ -93,24 +199,7 @@ export default function LoginPage() {
     try {
       const { data, error } = await supabase.auth.signInWithPassword({ email, password });
       if (error) throw error;
-      const session = data?.session;
-      let destination = '/pending';
-      if (session?.access_token) {
-        try {
-          const response = await fetch('/api/account/status', {
-            cache: 'no-store',
-            headers: { Authorization: `Bearer ${session.access_token}` },
-          });
-          if (response.ok) {
-            const payload = await response.json();
-            destination = routeForApproval(payload.approval, session.user?.email, payload.staff_access);
-          }
-        } catch {
-          destination = '/pending';
-        }
-      }
-      clearOAuthStarted();
-      window.location.href = destination;
+      await routeAuthenticatedSession(data?.session);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -301,7 +390,7 @@ export default function LoginPage() {
       }
       
       await supabase.auth.resetPasswordForEmail(forgotEmail, {
-        redirectTo: getAuthRedirectUrl(),
+        redirectTo: getWebRedirectUrl(),
       });
       setSuccess('Security questions verified! A password reset link has been sent to your email.');
       setView('login');
@@ -327,7 +416,7 @@ export default function LoginPage() {
     setLoading(true);
     try {
       const { error } = await supabase.auth.resetPasswordForEmail(forgotEmail, {
-        redirectTo: getAuthRedirectUrl(),
+        redirectTo: getWebRedirectUrl(),
       });
       if (error) throw error;
       setSuccess('Recovery code verified! A password reset link has been sent to your email.');

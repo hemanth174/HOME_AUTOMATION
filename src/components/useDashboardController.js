@@ -4,6 +4,7 @@ import { supabase } from "@/lib/supabase";
 import useDashboardData from "@/hooks/useDashboardData";
 import { getDeviceWattage, getDeviceRunHoursToday } from "@/app/analytics/helpers";
 import { isBoardOnline } from "./pg/deviceKind";
+import { dedupeActivityLogs } from "@/lib/activityLogUtils";
 
 const readCookie = (name) => {
   try {
@@ -171,8 +172,8 @@ export default function useDashboardController() {
           .limit(31),
       ]);
       if (active) {
-        if (logs.data) setTodayLogs(logs.data);
-        if (energy.data) setEnergyLogs(energy.data);
+        if (logs.data) setTodayLogs(dedupeActivityLogs(logs.data));
+        if (energy.data) setEnergyLogs(dedupeActivityLogs(energy.data));
         if (daily.data) setDailyRows(daily.data);
       }
     };
@@ -183,6 +184,17 @@ export default function useDashboardController() {
       clearInterval(timer);
     };
   }, [user]);
+  useEffect(() => {
+    if (!user?.id) return undefined;
+    const handleActivityCreated = (event) => {
+      const activity = event.detail;
+      if (!activity || String(activity.user_id) !== String(user.id)) return;
+      setTodayLogs((current) => dedupeActivityLogs([activity, ...current]));
+      setEnergyLogs((current) => dedupeActivityLogs([activity, ...current]));
+    };
+    window.addEventListener("dashboard-activity-created", handleActivityCreated);
+    return () => window.removeEventListener("dashboard-activity-created", handleActivityCreated);
+  }, [user?.id]);
   const reserveCommand = useCallback((deviceIds, group = false) => {
     const ids = [...new Set(deviceIds.map(String))];
     const now = Date.now();

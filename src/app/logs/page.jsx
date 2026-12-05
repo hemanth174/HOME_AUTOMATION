@@ -6,6 +6,7 @@ import { RotateCcw, ScrollText, Search, SlidersHorizontal, X } from 'lucide-reac
 import { supabase } from '@/lib/supabase';
 import Loader from '@/components/Loader';
 import Toast from '@/components/Toast';
+import { dedupeActivityLogs } from '@/lib/activityLogUtils';
 
 export default function LogsPage() {
   const [user, setUser] = useState(null);
@@ -64,7 +65,7 @@ export default function LogsPage() {
         ]);
 
         if (active) {
-          if (logsRes.data) setLogs(logsRes.data);
+          if (logsRes.data) setLogs(dedupeActivityLogs(logsRes.data));
           if (boardsRes.data) setBoards(boardsRes.data);
           if (devicesRes.data) setDevices(devicesRes.data);
         }
@@ -101,10 +102,10 @@ export default function LogsPage() {
           filter: `user_id=eq.${user.id}`
         },
         (payload) => {
-          setLogs((prev) => [
+          setLogs((prev) => dedupeActivityLogs([
             payload.new,
             ...prev.filter((log) => log.id !== payload.new.id),
-          ].slice(0, 100));
+          ]).slice(0, 100));
         }
       )
       .on(
@@ -126,7 +127,7 @@ export default function LogsPage() {
               .order('created_at', { ascending: false })
               .limit(100)
               .then(({ data, error }) => {
-                if (!error && data) setLogs(data);
+                if (!error && data) setLogs(dedupeActivityLogs(data));
               });
           }
         }

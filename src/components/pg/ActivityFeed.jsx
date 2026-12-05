@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { History } from 'lucide-react';
+import { dedupeActivityLogs } from '@/lib/activityLogUtils';
 
 function fmtTime(iso) {
   const d = new Date(iso);
@@ -17,7 +18,7 @@ function fmtTime(iso) {
  * through devices→boards. Empty when the user has no logged events.
  */
 export default function ActivityFeed({ logs, deviceRoom }) {
-  const items = (logs || []).slice(0, 8);
+  const items = dedupeActivityLogs(logs).slice(0, 8);
 
   return (
     <section aria-label="Recent activity" className="rounded-2xl border border-(--pg-line) bg-(--pg-card) p-4 sm:p-5">

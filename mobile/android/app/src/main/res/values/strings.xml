@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">VikaTech</string>
+    <string name="title_activity_main">VikaTech</string>
+    <string name="package_name">com.vikatech.smarthome</string>
+    <string name="custom_url_scheme">com.vikatech.smarthome</string>
+</resources>

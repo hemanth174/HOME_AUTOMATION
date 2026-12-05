@@ -15,6 +15,12 @@ import useLocalConnection from '@/hooks/useLocalConnection';
 import { checkInternet } from '@/lib/netCheck';
 import { isAdminEmail } from '@/lib/adminEmails';
 import { registerCurrentDevice } from '@/lib/deviceSession';
+import {
+  isNativeOAuthCallbackUrl,
+  isNativeShell,
+  NATIVE_OAUTH_CALLBACK_EVENT,
+  NATIVE_OAUTH_CALLBACK_STORAGE_KEY,
+} from '@/lib/nativeOAuth';
 
 const OAUTH_FLAG_KEY = 'vt_oauth_started';
 const LOCAL_FALLBACK_KEY = 'vt_local_fallback';
@@ -37,9 +43,10 @@ export default function MainLayoutWrapper({ children, className = "" }) {
   const VALID_ROUTES = ['/', '/local', '/login', '/pending', '/device-pending', '/denied', '/presets', '/boards', '/schedules', '/alarms', '/analytics', '/logs', '/trash', '/support', '/profile', '/settings', '/faq', '/terms', '/privacy-policy', '/terms-of-service', '/partner-program', '/contact-sales', '/admin'];
   const PUBLIC_ROUTES = ['/privacy-policy', '/terms-of-service', '/partner-program', '/contact-sales'];
   const isTrackPage = cleanPath.startsWith('/track/');
+  const isMeetingPage = /^\/meeting\/[a-z0-9_-]{8,80}$/.test(cleanPath);
   const isAdminDeviceRoute = cleanPath.startsWith('/admin/devices/') && cleanPath.endsWith('/update') && cleanPath.split('/').length === 5;
   const isPublicPage = PUBLIC_ROUTES.includes(cleanPath) || isTrackPage;
-  const is404Page = !VALID_ROUTES.includes(cleanPath) && !isTrackPage && !isAdminDeviceRoute;
+  const is404Page = !VALID_ROUTES.includes(cleanPath) && !isTrackPage && !isAdminDeviceRoute && !isMeetingPage;
   const isLoginPage = cleanPath === '/login';
   const isPendingPage = cleanPath === '/pending';
   const isDevicePendingPage = cleanPath === '/device-pending';
@@ -59,6 +66,41 @@ export default function MainLayoutWrapper({ children, className = "" }) {
   const [sidebarExpanded, setSidebarExpanded] = useState(false);
   const { isLocalConnected, localUrl, isProbing } = useLocalConnection();
 
+  // OAuth providers leave the app to complete sign-in in the system browser.
+  // Forward the deep-link result back to the login page, including when Android
+  // launches a fresh activity instead of returning to the existing screen.
+  useEffect(() => {
+    if (!isNativeShell()) return undefined;
+    const appPlugin = window.Capacitor?.Plugins?.App;
+    if (!appPlugin?.addListener) return undefined;
+
+    let active = true;
+    let listener;
+    const forwardCallback = ({ url }) => {
+      if (!active || !isNativeOAuthCallbackUrl(url)) return;
+      const callback = { url: String(url) };
+      try {
+        sessionStorage.setItem(NATIVE_OAUTH_CALLBACK_STORAGE_KEY, callback.url);
+      } catch {}
+      window.dispatchEvent(new CustomEvent(NATIVE_OAUTH_CALLBACK_EVENT, { detail: callback }));
+      if (cleanPath !== '/login') window.location.replace('/login');
+    };
+
+    const registerCallback = async () => {
+      try {
+        listener = await appPlugin.addListener('appUrlOpen', forwardCallback);
+        const launch = await appPlugin.getLaunchUrl?.();
+        if (active && launch?.url) forwardCallback(launch);
+      } catch {}
+    };
+    void registerCallback();
+
+    return () => {
+      active = false;
+      listener?.remove?.();
+    };
+  }, [cleanPath]);
+
   const requiresApproval =
     !isLoginPage &&
     !isPendingPage &&
@@ -70,7 +112,7 @@ export default function MainLayoutWrapper({ children, className = "" }) {
     !isAdminDeviceRoute &&
     cleanPath !== '/local';
 
-  const fullWidthPage = isLoginPage || isPendingPage || isDevicePendingPage || isDeniedPage || cleanPath === '/admin' || isAdminDeviceRoute || is404Page || isPublicPage || (!user && cleanPath === '/');
+  const fullWidthPage = isLoginPage || isPendingPage || isDevicePendingPage || isDeniedPage || cleanPath === '/admin' || isAdminDeviceRoute || isMeetingPage || is404Page || isPublicPage || (!user && cleanPath === '/');
   const accessReady = sessionReady && accessPath === cleanPath;
 
   useEffect(() => {
@@ -97,7 +139,7 @@ export default function MainLayoutWrapper({ children, className = "" }) {
     // Admin and public tracking pages are cloud-only views. Do not run the
     // local-mode connectivity probe here; its timeout intentionally appears
     // as a cancelled generate_204 request in browser DevTools.
-    if (cleanPath === '/admin' || isAdminDeviceRoute || isPendingPage || isDeniedPage || isTrackPage) {
+    if (cleanPath === '/admin' || isAdminDeviceRoute || isMeetingPage || isPendingPage || isDeniedPage || isTrackPage) {
       setIsClientOnline(true);
       return undefined;
     }
@@ -162,7 +204,7 @@ export default function MainLayoutWrapper({ children, className = "" }) {
       window.removeEventListener('focus', recheckSoon);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
-  }, [cleanPath, isDeniedPage, router]);
+  }, [cleanPath, isDeniedPage, isMeetingPage, router]);
 
   // Offline device control runs inside the cached VikaTech web app at /local.
   // Use a real document navigation here (not Next.js client routing) so the

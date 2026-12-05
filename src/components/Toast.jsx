@@ -93,7 +93,8 @@ export default function Toast({ message, onClose }) {
   return (
     <div
       role="alert"
-      className={`fixed top-5 right-5 z-[9999] max-w-[400px] w-[calc(100%-40px)] rounded-xl border py-2.5 px-4 text-xs font-bold shadow-2xl backdrop-blur-xl animate-slide-down flex items-center justify-between gap-3 select-none ${containerClass} ${borderClass}`}
+      style={{ top: 'calc(1.25rem + var(--vikatech-titlebar-height, 0px))' }}
+      className={`fixed right-5 z-[9999] max-w-[400px] w-[calc(100%-40px)] rounded-xl border py-2.5 px-4 text-xs font-bold shadow-2xl backdrop-blur-xl animate-slide-down flex items-center justify-between gap-3 select-none ${containerClass} ${borderClass}`}
     >
       <div className="flex items-center gap-2.5 min-w-0">
         <Icon size={15} className={`${iconColor} shrink-0`} />

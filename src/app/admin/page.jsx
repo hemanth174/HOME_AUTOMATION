@@ -10,12 +10,10 @@ import {
   ArrowLeft,
   Cpu,
   Inbox,
-  LayoutDashboard,
-  Mail,
   Headset,
+  Mail,
   Package,
   Users,
-  RefreshCw,
   Radio,
   ShieldAlert,
   ShieldCheck,
@@ -33,10 +31,13 @@ import AdminMonitoring from "./monitoring/AdminMonitoring";
 import AdminMqttServer from "./AdminMqttServer";
 import AdminStaff from "./AdminStaff";
 import AdminOrderSummary from "./AdminOrderSummary";
+import AdminMeetings from "./AdminMeetings";
+import AdminNavigation from "./AdminNavigation";
+import IncomingMeetingInviteListener from "./IncomingMeetingInviteListener";
 import SupportDesk from "@/components/SupportDesk";
-import ThemeToggle from "@/components/ThemeToggle";
 import { showAdminToast } from '@/lib/adminToast';
 import { hasAdminPermission } from '@/lib/adminPermissions';
+import { createMeetingUrl } from '@/lib/adminMeetings';
 
 const stageColors = {
   Received: "text-slate-300 border-slate-500/40 bg-slate-500/10",
@@ -48,7 +49,16 @@ const stageColors = {
 };
 
 const ADMIN_TAB_COOKIE = "vikatech_admin_tab";
-const ADMIN_TABS = ["orders", "support", "staff", "users", "hardware", "subscriptions", "software-plans", "monitoring", "mqtt-server"];
+const ADMIN_TABS = ["orders", "support", "staff", "users", "hardware", "subscriptions", "software-plans", "monitoring", "mqtt-server", "meetings"];
+
+function isValidMeetingUrl(value, meetingId) {
+  try {
+    const url = new URL(value);
+    return url.origin === window.location.origin && url.pathname === `/meeting/${encodeURIComponent(meetingId)}`;
+  } catch {
+    return false;
+  }
+}
 
 function readAdminTabCookie() {
   if (typeof document === "undefined") return "orders";
@@ -102,6 +112,9 @@ export default function AdminPage() {
   const [adminRole, setAdminRole] = useState(null);
   const [adminPermissions, setAdminPermissions] = useState(null);
   const [accessToken, setAccessToken] = useState("");
+  const [activeMeeting, setActiveMeeting] = useState(null);
+  const [meetingPromptOpen, setMeetingPromptOpen] = useState(false);
+  const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
   const [orders, setOrders] = useState([]);
   const [users, setUsers] = useState([]);
   const [approvals, setApprovals] = useState([]);
@@ -119,6 +132,24 @@ export default function AdminPage() {
   const [approvalAction, setApprovalAction] = useState(null);
   const [denyTarget, setDenyTarget] = useState(null);
   const [denyReason, setDenyReason] = useState("");
+  const updateMeeting = useCallback((meeting) => {
+    if (!meeting) {
+      setActiveMeeting(null);
+      setMeetingPromptOpen(false);
+      try { window.localStorage.removeItem('vikatech-admin-active-meeting'); } catch {}
+      return;
+    }
+
+    const meetingWithUrl = meeting.url ? meeting : { ...meeting, url: createMeetingUrl(meeting) };
+    const isNewMeeting = !activeMeeting || activeMeeting.id !== meetingWithUrl.id;
+    setActiveMeeting(meetingWithUrl);
+    try { window.localStorage.setItem('vikatech-admin-active-meeting', JSON.stringify(meetingWithUrl)); } catch {}
+    if (isNewMeeting) {
+      setTab('meetings');
+      setMeetingPromptOpen(false);
+      setMobileSheetOpen(false);
+    }
+  }, [activeMeeting]);
 
   const load = useCallback(async (isRefresh = false) => {
     if (isRefresh) setRefreshing(true);
@@ -175,8 +206,22 @@ export default function AdminPage() {
   }, []);
 
   useEffect(() => {
+    try {
+      const savedMeeting = JSON.parse(window.localStorage.getItem('vikatech-admin-active-meeting') || 'null');
+      if (savedMeeting?.id && savedMeeting?.title && isValidMeetingUrl(savedMeeting?.url, savedMeeting.id)) {
+        setActiveMeeting(savedMeeting);
+        setMeetingPromptOpen(false);
+      } else if (savedMeeting) {
+        window.localStorage.removeItem('vikatech-admin-active-meeting');
+      }
+    } catch {
+      try { window.localStorage.removeItem('vikatech-admin-active-meeting'); } catch {}
+    }
+  }, []);
+
+  useEffect(() => {
     if (!adminRole) return;
-    const feature = { orders: 'orders_view', support: 'support', users: 'approvals', hardware: 'hardware', subscriptions: 'voice_plans', 'software-plans': 'software_plans', monitoring: 'monitoring', 'mqtt-server': 'mqtt' }[tab];
+    const feature = { orders: 'orders_view', support: 'support', meetings: 'meetings', users: 'approvals', hardware: 'hardware', subscriptions: 'voice_plans', 'software-plans': 'software_plans', monitoring: 'monitoring', 'mqtt-server': 'mqtt' }[tab];
     if (feature && !hasAdminPermission(adminRole, adminPermissions, feature)) setTab('staff');
   }, [adminRole, adminPermissions, tab]);
 
@@ -360,70 +405,22 @@ export default function AdminPage() {
   const can = (feature) => hasAdminPermission(adminRole, adminPermissions, feature);
 
   return (
-    <main className="min-h-screen bg-background text-text selection:bg-accent/20">
-      {/* Top Header Command Bar (Sticky with fixed tabs) */}
+    <main className="min-h-screen bg-background pb-24 text-text selection:bg-accent/20 lg:pb-0 lg:pl-[17.5rem]">
+      {/* Admin title stays in the header; actions live in the sidebar. */}
       <header className="sticky top-0 z-40 border-b border-border bg-background/95 backdrop-blur-md shadow-sm transition-all">
-        <div className="mx-auto flex max-w-[1440px] flex-col gap-3 px-3 py-3 sm:px-6 sm:py-3.5 md:flex-row md:items-center md:justify-between lg:px-10">
-          <div className="flex items-center justify-between gap-4">
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <span className="flex h-2 w-2 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.8)] animate-pulse" />
-                <span className="text-[10px] font-black uppercase tracking-[.22em] text-accent">
-                  Operations Console
-                </span>
-                <span className={`rounded-full border px-2 py-0.5 text-[10px] font-black ${isMainAdmin ? 'border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-300' : 'border-sky-500/30 bg-sky-500/10 text-sky-600 dark:text-sky-300'}`}>{isMainAdmin ? 'Main admin' : 'Sub admin'}</span>
-              </div>
-              <h1 className="mt-0.5 truncate text-xl font-black tracking-tight sm:text-2xl lg:text-3xl">
-                Admin Command Center
-              </h1>
+        <div className="mx-auto max-w-[1440px] px-3 py-3 sm:px-6 sm:py-3.5 lg:px-10">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="flex h-2 w-2 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.8)] animate-pulse" />
+              <span className="text-[10px] font-black uppercase tracking-[.22em] text-accent">Operations Console</span>
+              <span className={`rounded-full border px-2 py-0.5 text-[10px] font-black ${isMainAdmin ? 'border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-300' : 'border-sky-500/30 bg-sky-500/10 text-sky-600 dark:text-sky-300'}`}>{isMainAdmin ? 'Main admin' : 'Sub admin'}</span>
             </div>
-
-            {/* Quick Actions (mobile top right) */}
-            <div className="flex items-center gap-2 md:hidden">
-              <ThemeToggle variant="switch" />
-              <button
-                type="button"
-                onClick={() => load(true)}
-                disabled={refreshing}
-                title="Refresh command center"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-border bg-card text-text-muted hover:border-accent hover:text-text disabled:opacity-50"
-              >
-                <RefreshCw size={13} className={refreshing ? "animate-spin text-accent" : ""} />
-              </button>
-              <Link
-                href="/"
-                title="Back to site"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-border bg-card text-text-muted hover:border-accent hover:text-text"
-              >
-                <ArrowLeft size={13} />
-              </Link>
-            </div>
-          </div>
-
-          {/* Desktop Navigation & Actions */}
-          <div className="hidden items-center gap-2.5 md:flex md:shrink-0">
-            <ThemeToggle variant="switch" />
-            <button
-              type="button"
-              onClick={() => load(true)}
-              disabled={refreshing}
-              className="inline-flex min-h-9 items-center justify-center gap-2 rounded-xl border border-border bg-card px-3 text-xs font-black text-text shadow-sm transition hover:border-accent/60 hover:text-accent disabled:opacity-50"
-            >
-              <RefreshCw size={13} className={refreshing ? "animate-spin text-accent" : ""} />
-              <span>{refreshing ? "Refreshing..." : "Refresh"}</span>
-            </button>
-            <Link
-              href="/"
-              className="inline-flex min-h-9 items-center justify-center gap-2 rounded-xl border border-border bg-card px-3 text-xs font-black text-text shadow-sm transition hover:border-accent/60 hover:text-accent"
-            >
-              <ArrowLeft size={13} />
-              <span>Back to VikaTech</span>
-            </Link>
+            <h1 className="mt-0.5 truncate text-xl font-black tracking-tight sm:text-2xl lg:text-3xl">Admin Command Center</h1>
           </div>
         </div>
 
         {/* Responsive Tab Bar with High-Contrast Pill Styling (Always visible on scroll, compact width) */}
-        <div className="mx-auto max-w-[1440px] px-3 pb-2.5 sm:px-6 lg:px-10">
+        <div className="hidden mx-auto max-w-[1440px] px-3 pb-2.5 sm:px-6 lg:px-10">
           <nav
             aria-label="Admin Navigation Tabs"
             className="inline-flex w-fit max-w-full items-center gap-1 overflow-x-auto rounded-2xl border border-border bg-card-alt p-1.5 backdrop-blur-md scrollbar-none"
@@ -551,6 +548,8 @@ export default function AdminPage() {
       <div className="mx-auto max-w-[1440px] px-3 py-5 sm:px-6 sm:py-6 lg:px-10">
         {tab === 'support' && can('support') ? (
           <SupportDesk staffMode mainAdmin={isMainAdmin} canCreate={can('support_create')} canDelete={can('support_delete')} />
+        ) : tab === 'meetings' && can('meetings') ? (
+          <AdminMeetings accessToken={accessToken} currentUser={{ id: user?.id, email: user?.email || '', name: user?.user_metadata?.full_name || user?.user_metadata?.name || user?.email || '' }} isMainAdmin={isMainAdmin} activeMeeting={activeMeeting} onMeetingChange={updateMeeting} onNotice={setNotice} />
         ) : tab === 'staff' ? (
           <AdminStaff accessToken={accessToken} role={adminRole} onRefreshAccess={() => load(true)} />
         ) : tab === 'orders' && can('orders_view') && !can('orders_manage') ? (
@@ -594,7 +593,7 @@ export default function AdminPage() {
         ) : <AdminStaff accessToken={accessToken} role={adminRole} onRefreshAccess={() => load(true)} />}
 
         {/* Operational Telemetry Cards */}
-        {can('orders_manage') && !['hardware', 'subscriptions', 'software-plans', 'monitoring', 'mqtt-server', 'support', 'staff'].includes(tab) && (
+        {can('orders_manage') && !['hardware', 'subscriptions', 'software-plans', 'monitoring', 'mqtt-server', 'support', 'staff', 'meetings'].includes(tab) && (
           <section className="mt-8 grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="flex items-start gap-3 rounded-2xl border border-border bg-card/60 p-4 backdrop-blur-sm sm:p-5">
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-accent/20 bg-accent/10 text-accent">
@@ -622,6 +621,29 @@ export default function AdminPage() {
           </section>
         )}
       </div>
+
+      <AdminNavigation
+        tab={tab}
+        setTab={setTab}
+        can={can}
+        isMainAdmin={isMainAdmin}
+        pendingCount={pendingCount}
+        ordersCount={orders.length}
+        activeMeeting={can('meetings') ? activeMeeting : null}
+        meetingPromptOpen={meetingPromptOpen}
+        onDismissMeetingPrompt={() => setMeetingPromptOpen(false)}
+        onRefresh={() => load(true)}
+        refreshing={refreshing}
+        mobileSheetOpen={mobileSheetOpen}
+        setMobileSheetOpen={setMobileSheetOpen}
+      />
+
+      {can('meetings') && <IncomingMeetingInviteListener
+        user={user ? { id: user.id, email: user.email, user_metadata: user.user_metadata } : null}
+        activeMeetingId={activeMeeting?.id}
+        onAccept={(meeting) => updateMeeting({ ...meeting, isHost: false, answered: true, url: createMeetingUrl(meeting) })}
+        onCancelMeeting={() => { updateMeeting(null); setNotice('The call was cancelled by its host.'); }}
+      />}
 
       {/* Denial / Revoke Reason Modal Sheet */}
       {can('approvals') && denyTarget && (

@@ -335,8 +335,8 @@ export default function SupportDesk({ staffMode = false, mainAdmin = false, canC
         </> : <div className="m-auto p-8 text-center"><MessageSquare size={30} className="mx-auto text-text-muted" /><h3 className="mt-3 text-sm font-black">Select a ticket</h3><p className="mt-1 text-xs text-text-muted">The conversation will appear here.</p></div>}
       </div>
     </div>
-    {confirmDelete && selected && <div className="fixed inset-0 z-[10001] flex items-center justify-center bg-black/60 px-4" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setConfirmDelete(false); }}>
-      <div role="dialog" aria-modal="true" aria-labelledby="delete-ticket-title" className="w-full max-w-md rounded-2xl border border-border bg-card p-5 text-text shadow-2xl sm:p-6">
+    {confirmDelete && selected && <div className="vt-desktop-drawer fixed inset-0 z-[10001] flex items-end justify-center bg-black/60 p-0 backdrop-blur-sm sm:items-center sm:p-4" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setConfirmDelete(false); }}>
+      <div role="dialog" aria-modal="true" aria-labelledby="delete-ticket-title" className="vt-desktop-drawer-panel w-full max-w-md rounded-t-2xl border border-border bg-card p-5 text-text shadow-2xl sm:rounded-2xl sm:p-6">
         <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-red-500/10 text-red-600 dark:text-red-300"><Trash2 size={19} /></div>
         <h3 id="delete-ticket-title" className="mt-4 text-lg font-black">Delete this ticket?</h3>
         <p className="mt-2 break-words text-sm text-text-muted">“{selected.subject}” and its conversation will move to Deleted tickets. Main admins can restore it within 30 days.</p>
