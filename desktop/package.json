@@ -1,7 +1,7 @@
 {
   "name": "vikatech-desktop",
   "productName": "VikaTech",
-  "version": "1.0.10",
+  "version": "1.0.11",
   "description": "The VikaTech smart-home web experience as a focused Windows desktop app.",
   "private": true,
   "main": "main.cjs",
@@ -40,7 +40,9 @@
       "target": [
         {
           "target": "nsis",
-          "arch": ["x64"]
+          "arch": [
+            "x64"
+          ]
         }
       ],
       "icon": "../public/icon-512.png"
