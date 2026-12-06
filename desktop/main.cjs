@@ -370,6 +370,7 @@ function installBrandedTitleBar() {
   const titleBarCss = [
     `:root { --vikatech-titlebar-height: ${TITLEBAR_HEIGHT}px; }`,
     'body { padding-top: var(--vikatech-titlebar-height) !important; box-sizing: border-box; }',
+    'main.fixed.inset-0 { top: var(--vikatech-titlebar-height) !important; bottom: auto !important; height: calc(100dvh - var(--vikatech-titlebar-height)) !important; }',
     '.desktop-shell-header { top: var(--vikatech-titlebar-height) !important; }',
     'aside[aria-label="Desktop navigation sidebar"] { top: var(--vikatech-titlebar-height) !important; height: calc(100vh - var(--vikatech-titlebar-height)) !important; }',
     'header.fixed.top-0 { top: var(--vikatech-titlebar-height) !important; }',

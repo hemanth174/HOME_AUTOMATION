@@ -28,6 +28,7 @@ import {
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { meetingRtcTopic } from '@/lib/adminMeetings';
+import MeetingBackSelect from '@/app/meeting/MeetingBackSelect';
 
 const MAX_SHARED_FILE_BYTES = 8 * 1024 * 1024;
 const FILE_CHUNK_BYTES = 12 * 1024;
@@ -1272,6 +1273,11 @@ export default function VikaMeetingRoom({
     await onLeave?.();
   };
 
+  const navigateAway = async (destination) => {
+    await leaveCall();
+    window.location.assign(destination);
+  };
+
   const endMeetingForEveryone = async () => {
     if (!isHost || leaving) return;
     if (!window.confirm('End this meeting for everyone?')) return;
@@ -1324,7 +1330,7 @@ export default function VikaMeetingRoom({
       <section className={fullScreen ? 'flex h-full min-h-0 w-full flex-col overflow-hidden bg-slate-50 text-slate-900 dark:bg-[#12171e] dark:text-white' : 'overflow-hidden rounded-3xl border border-slate-200 bg-slate-50 text-slate-900 shadow-2xl dark:border-[#252c35] dark:bg-[#12171e] dark:text-white'} aria-label="Join VikaTech meeting">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-4 py-4 dark:border-white/10 sm:px-6">
           <div className="min-w-0"><p className="text-[10px] font-black uppercase tracking-[.2em] text-slate-500 dark:text-[#aab4c2]">VikaTech video room</p><h2 className="mt-1 truncate text-base font-black sm:text-lg">{meeting.title}</h2></div>
-          <div className="flex shrink-0 items-center gap-2"><button type="button" onClick={() => void copyInvite()} className="inline-flex min-h-9 items-center gap-2 rounded-xl border border-slate-300 px-3 text-xs font-bold text-slate-700 hover:bg-white dark:border-white/15 dark:text-white/80 dark:hover:bg-white/5"><Copy size={14} /> {copied ? 'Copied' : 'Copy invite'}</button></div>
+          <div className="flex shrink-0 flex-wrap items-center justify-end gap-2"><MeetingBackSelect onNavigate={navigateAway} /><button type="button" onClick={() => void copyInvite()} className="inline-flex min-h-9 items-center gap-2 rounded-xl border border-slate-300 px-3 text-xs font-bold text-slate-700 hover:bg-white dark:border-white/15 dark:text-white/80 dark:hover:bg-white/5"><Copy size={14} /> {copied ? 'Copied' : 'Copy invite'}</button></div>
         </div>
         <div className={fullScreen ? 'grid min-h-0 flex-1 gap-3 overflow-hidden p-3 sm:gap-4 sm:p-5 lg:grid-cols-[minmax(0,1fr)_320px]' : 'grid gap-6 p-4 sm:p-7 lg:grid-cols-[minmax(0,1fr)_290px]'}>
           <div className={fullScreen ? 'flex min-h-0 flex-col items-center justify-center overflow-y-auto rounded-2xl border border-slate-200 bg-white p-5 text-center dark:border-white/10 dark:bg-[#202630] sm:p-8' : 'flex min-h-[340px] flex-col items-center justify-center rounded-2xl border border-slate-200 bg-white p-6 text-center dark:border-white/10 dark:bg-[#202630]'}>
@@ -1351,7 +1357,8 @@ export default function VikaMeetingRoom({
     <section ref={roomSectionRef} className={fullScreen ? 'flex h-full min-h-0 w-full flex-col overflow-hidden bg-slate-50 text-slate-900 dark:bg-[#12171e] dark:text-white' : 'overflow-hidden rounded-3xl border border-slate-200 bg-slate-50 text-slate-900 shadow-2xl dark:border-[#252c35] dark:bg-[#12171e] dark:text-white'} aria-label="VikaTech meeting call">
       <header className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-4 py-2.5 dark:border-white/10 sm:px-5">
         <div className="min-w-0"><p className="text-[9px] font-black uppercase tracking-[.2em] text-slate-500 dark:text-[#91a0b2]">VikaTech {callMode === 'audio' ? 'audio' : 'video'} call · {totalPeople} {totalPeople === 1 ? 'person' : 'people'}</p><h2 className="mt-0.5 truncate text-sm font-black">{meeting.title}</h2></div>
-        <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
+        <div className="flex min-w-0 shrink-0 flex-wrap items-center justify-end gap-2">
+          <MeetingBackSelect onNavigate={navigateAway} />
           {canManage && <button type="button" onClick={() => setSidePanel('people')} className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-slate-300 px-3 text-[10px] font-black text-slate-700 transition hover:bg-white dark:border-white/15 dark:text-white/75 dark:hover:bg-white/5"><Users size={13} /> Call team</button>}
           <button type="button" onClick={() => void toggleCallMode()} disabled={cameraPending || sharingPending || sharingScreen} aria-label={callMode === 'video' ? 'Switch to audio call' : 'Switch to video call'} className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-emerald-700 px-3 text-[10px] font-black text-white transition hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-[#31866b] dark:hover:bg-[#3a9d7e]">{callMode === 'video' ? <Phone size={13} /> : <Video size={13} />}{callMode === 'video' ? 'Switch to audio call' : 'Switch to video call'}</button>
           <button type="button" onClick={() => void copyInvite()} className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-slate-300 px-3 text-[10px] font-black text-slate-700 transition hover:bg-white dark:border-white/15 dark:text-white/75 dark:hover:bg-white/5"><Copy size={13} /> {copied ? 'Copied' : 'Copy invite'}</button>

@@ -6,6 +6,7 @@ import { ArrowLeft, CalendarDays, LoaderCircle, Phone, Video } from 'lucide-reac
 import { supabase } from '@/lib/supabase';
 import { copyTextToClipboard } from '@/lib/clipboard';
 import { createMeetingUrl, meetingEventsTopic, meetingInviteTopic } from '@/lib/adminMeetings';
+import MeetingBackSelect from '@/app/meeting/MeetingBackSelect';
 
 const RING_TIMEOUT_MS = 45_000;
 
@@ -292,6 +293,10 @@ export default function MeetingPageClient({ meetingId }) {
     }
   };
 
+  const navigateFromMeeting = (destination) => {
+    window.location.assign(destination);
+  };
+
   const currentUser = user ? {
     id: user.id,
     email: user.email || '',
@@ -301,9 +306,9 @@ export default function MeetingPageClient({ meetingId }) {
   return (
     <main className="fixed inset-0 z-[100] flex h-dvh min-h-0 w-screen flex-col overflow-hidden bg-background text-text">
       <div className="flex min-h-0 w-full flex-1 flex-col">
-        {!(meeting?.status === 'live' && !left) && <header className="flex min-h-14 shrink-0 items-center justify-between gap-3 border-b border-border bg-card px-3 sm:px-5">
+        {!(meeting?.status === 'live' && !left) && <header className="flex min-h-14 shrink-0 flex-wrap items-center justify-between gap-3 border-b border-border bg-card px-3 py-2 sm:px-5">
           <div className="flex min-w-0 items-center gap-2.5"><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-accent/10 text-accent"><Video size={18} /></span><div className="min-w-0"><p className="text-[8px] font-black uppercase tracking-[.18em] text-accent">VikaTech meetings</p><p className="truncate text-xs font-black sm:text-sm">{room?.title || 'Project meeting'}</p></div></div>
-          <div className="flex items-center gap-2"><button type="button" onClick={() => void copyLink()} className="min-h-9 rounded-lg border border-border px-3 text-[10px] font-black text-text">{copied ? 'Copied' : 'Copy link'}</button></div>
+          <div className="flex min-w-0 flex-wrap items-center justify-end gap-2"><MeetingBackSelect onNavigate={navigateFromMeeting} /><button type="button" onClick={() => void copyLink()} className="min-h-9 rounded-lg border border-border px-3 text-[10px] font-black text-text">{copied ? 'Copied' : 'Copy link'}</button></div>
         </header>}
 
         {loading ? <div className="flex min-h-[60vh] items-center justify-center gap-3 text-sm font-bold text-text-muted"><LoaderCircle size={18} className="animate-spin text-accent" /> Loading meeting…</div>
