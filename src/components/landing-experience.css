@@ -100,7 +100,7 @@
 @media (max-width: 680px) {
   .vt-hero-bottom { color: #fff; text-shadow: 0 1px 5px rgba(10,27,52,.8); }
   .vt-hero-bottom a { color: #fff; border-color: rgba(255,255,255,.85); background: rgba(16,42,79,.28); }
-  .vt-hero-light-control { right: 0; bottom: 0; min-width: 0; width: min(265px,100%); padding: 10px 14px; gap: 10px; border-radius: 48px 0 32px 0; }
+  .vt-hero-light-control { right: 0; bottom: 0; min-width: 0; width: min(285px,100%); padding: 10px 18px 10px 14px; gap: 10px; border-radius: 48px 0 32px 0; } .vt-hero-light-toggle { width: 50px; height: 30px; } .vt-hero-light-toggle > span { width: 24px; height: 24px; } .vt-hero-light-toggle[aria-checked="true"] > span { transform: translateX(20px); }
   .vt-hero-light-icon { width: 35px; height: 35px; }
 }
 
