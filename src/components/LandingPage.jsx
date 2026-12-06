@@ -27,30 +27,17 @@ export default function LandingPage() {
   const [heroLightPhase, setHeroLightPhase] = useState("off");
   const heroIntroTimers = useRef([]);
   const hardwareRef = useRef(null);
-  const heroLightsOn = heroLightPhase === "on" || heroLightPhase === "blink-on";
-  const heroBlinking = heroLightPhase === "blink-on" || heroLightPhase === "blink-off";
+  const heroLightsOn = heroLightPhase === "on";
   const toggleHeroLights = () => {
     heroIntroTimers.current.forEach((timer) => window.clearTimeout(timer));
     heroIntroTimers.current = [];
-    setHeroLightPhase((phase) => (phase === "on" || phase === "blink-on" ? "off" : "on"));
+    setHeroLightPhase((phase) => (phase === "on" ? "off" : "on"));
   };
 
   useEffect(() => {
-    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
-      setHeroLightPhase("on");
-      return;
-    }
-    const sequence = [
-      [1400, "blink-on"],
-      [1540, "blink-off"],
-      [1680, "blink-on"],
-      [1820, "blink-off"],
-      [2020, "on"],
-    ];
-    heroIntroTimers.current = sequence.map(([delay, phase]) =>
-      window.setTimeout(() => setHeroLightPhase(phase), delay)
-    );
-    return () => heroIntroTimers.current.forEach((timer) => window.clearTimeout(timer));
+    const timer = window.setTimeout(() => setHeroLightPhase("on"), 1500);
+    heroIntroTimers.current = [timer];
+    return () => window.clearTimeout(timer);
   }, []);
 
   useEffect(() => {
@@ -85,7 +72,7 @@ export default function LandingPage() {
       </header>
 
       <main id="top">
-        <section className={`vt-hero ${heroLightsOn ? "is-lights-on" : "is-lights-off"} ${heroBlinking ? "is-light-blinking" : ""}`} aria-labelledby="vt-hero-title">
+        <section className={`vt-hero ${heroLightsOn ? "is-lights-on" : "is-lights-off"}`} aria-labelledby="vt-hero-title">
           <div className="vt-hero-photo" role="img" aria-label={heroLightsOn ? "Warmly lit modern home at dusk" : "Modern home at dusk with interior lights off"}><span className="vt-hero-photo-image vt-hero-photo-on" /><span className="vt-hero-photo-image vt-hero-photo-off" /></div>
           <div className="vt-hero-content">
             <span className="vt-kicker">VIKATECH / SMART HOME SYSTEM</span>
@@ -95,7 +82,7 @@ export default function LandingPage() {
           </div>
           <div className="vt-hero-light-control">
             <span className={`vt-hero-light-icon ${heroLightsOn ? "is-on" : ""}`}><Lightbulb size={19} aria-hidden="true" /></span>
-            <span className="vt-hero-light-copy"><small>LIVING ROOM</small><strong aria-live={heroBlinking ? "off" : "polite"}>{heroLightsOn ? "Lights are on" : "Lights are off"}</strong></span>
+            <span className="vt-hero-light-copy"><small>LIVING ROOM</small><strong aria-live="polite">{heroLightsOn ? "Lights are on" : "Lights are off"}</strong></span>
             <button className="vt-hero-light-toggle" type="button" role="switch" aria-checked={heroLightsOn} aria-label={heroLightsOn ? "Turn the house lights off" : "Turn the house lights on"} onClick={toggleHeroLights}><span /></button>
           </div>
           <div className="vt-hero-bottom"><span>HOME AUTOMATION, MADE HUMAN</span><a href="#experience" aria-label="Scroll to experience"><ArrowDown size={19} aria-hidden="true" /></a><span>01 / 04</span></div>

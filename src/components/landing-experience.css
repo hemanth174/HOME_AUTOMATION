@@ -42,7 +42,6 @@
 .vt-hero-photo-on { background-image: url('/hero-vikatech-home.png'); opacity: 1; }
 .vt-hero-photo-off { background-image: url('/hero-vikatech-home-off.png'); -webkit-mask-image: linear-gradient(to right, transparent 0%, transparent 48%, #000 52%, #000 100%); mask-image: linear-gradient(to right, transparent 0%, transparent 48%, #000 52%, #000 100%); }
 .vt-hero.is-lights-off .vt-hero-photo-off { opacity: 1; }
-.vt-hero.is-light-blinking .vt-hero-photo-image { transition-duration: .12s; }
 .vt-hero::after { content: ''; position: absolute; inset: 0; z-index: -2; background: linear-gradient(90deg,rgba(195,219,247,.78) 0%,rgba(200,223,250,.34) 30%,transparent 60%); pointer-events: none; }
 .vt-hero-content { position: relative; display: flex; flex-direction: column; align-items: start; justify-content: center; min-height: min(770px,calc(100svh - 110px)); width: min(56%,680px); padding: 80px clamp(38px,6vw,110px) 112px; padding-right: 0; }
 .vt-kicker { display: inline-block; color: #284a7d; font: 700 .69rem/1.4 var(--font-jetbrains-mono),monospace; letter-spacing: .14em; }
