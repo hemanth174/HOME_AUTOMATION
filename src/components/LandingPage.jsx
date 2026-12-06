@@ -60,8 +60,7 @@ export default function LandingPage() {
 
       <main id="top">
         <section className={`vt-hero ${heroLightsOn ? "is-lights-on" : "is-lights-off"}`} aria-labelledby="vt-hero-title">
-          <div className="vt-hero-photo" role="img" aria-label={heroLightsOn ? "Warmly lit modern home at dusk" : "Modern home at dusk with interior lighting dimmed"} />
-          <div className="vt-hero-light-effects" aria-hidden="true"><span className="vt-window-dimmer vt-window-dimmer-upper" /><span className="vt-window-dimmer vt-window-dimmer-lower" /></div>
+          <div className="vt-hero-photo" role="img" aria-label={heroLightsOn ? "Warmly lit modern home at dusk" : "Modern home at dusk with interior lights off"}><span className="vt-hero-photo-image vt-hero-photo-on" /><span className="vt-hero-photo-image vt-hero-photo-off" /></div>
           <div className="vt-hero-content">
             <span className="vt-kicker">VIKATECH / SMART HOME SYSTEM</span>
             <h1 id="vt-hero-title">A better way<br />to feel <em>at home.</em></h1>
