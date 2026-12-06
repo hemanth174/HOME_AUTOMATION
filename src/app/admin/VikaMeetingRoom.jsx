@@ -182,17 +182,28 @@ function useSpeakingIndicator(stream, audioEnabled) {
 
 function VideoFeed({ stream, muted = false, volume = 1, audioEnabled = true, label, avatarId, reactionEvents = [], cameraOff = false, fullScreen = false, compact = false, screenShare = false, handRaised = false, className = '' }) {
   const videoRef = useRef(null);
+  const audioRef = useRef(null);
   const speaking = useSpeakingIndicator(stream, audioEnabled);
+  const separateAudio = cameraOff && !muted;
   useEffect(() => {
     if (videoRef.current && videoRef.current.srcObject !== stream) videoRef.current.srcObject = stream || null;
-  }, [stream]);
+    const audioStream = separateAudio ? stream : null;
+    if (audioRef.current && audioRef.current.srcObject !== audioStream) {
+      audioRef.current.srcObject = audioStream;
+      if (audioStream) void audioRef.current.play().catch(() => {});
+    }
+  }, [separateAudio, stream]);
   useEffect(() => {
     if (videoRef.current) videoRef.current.volume = Math.max(0, Math.min(1, volume));
+    if (audioRef.current) audioRef.current.volume = Math.max(0, Math.min(1, volume));
   }, [stream, volume]);
 
   return (
     <div className={`relative flex min-w-0 items-center justify-center overflow-hidden border border-slate-200 bg-slate-200 transition-[border-color,box-shadow,transform] duration-300 ease-out dark:border-white/10 dark:bg-[#202630] ${speaking ? 'border-emerald-400 shadow-[0_0_0_2px_rgba(52,211,153,0.5)]' : ''} ${compact ? 'aspect-video min-h-[84px] w-36 flex-none rounded-xl sm:min-h-[104px] lg:w-full' : fullScreen ? 'h-full min-h-0 rounded-xl sm:rounded-2xl' : 'aspect-video min-h-[180px] rounded-2xl'} ${className}`}>
-      {stream && <video ref={videoRef} autoPlay playsInline muted={muted} className={`absolute inset-0 h-full w-full ${screenShare ? 'object-contain bg-[#0b0d10]' : 'object-cover'} transition-opacity ${cameraOff ? 'opacity-0' : 'opacity-100'}`} />}
+      {stream && <>
+        <video ref={videoRef} autoPlay playsInline muted={muted || separateAudio} className={`absolute inset-0 h-full w-full ${screenShare ? 'object-contain bg-[#0b0d10]' : 'object-cover'} transition-opacity ${cameraOff ? 'opacity-0' : 'opacity-100'}`} />
+        {separateAudio && <audio ref={audioRef} autoPlay playsInline className="hidden" aria-hidden="true" />}
+      </>}
       {(!stream || cameraOff) && <div className={`relative flex h-16 w-16 items-center justify-center rounded-full bg-slate-300 text-xl font-black text-slate-700 transition-[box-shadow,transform] duration-300 dark:bg-white/10 dark:text-white ${speaking ? 'scale-105 animate-pulse ring-4 ring-emerald-400/70 shadow-[0_0_30px_rgba(52,211,153,0.45)]' : ''}`}>
         {speaking && <span className="absolute -inset-2 rounded-full border-2 border-emerald-400/70 animate-ping" />}
         <AvatarImage id={avatarId} size={64} className="relative z-10 h-16 w-16" />
