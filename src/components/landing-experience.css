@@ -11,6 +11,19 @@
   --lp-on-surface-variant: #486053;
   --lp-outline: #799486;
   --lp-outline-variant: #d7e4d9;
+  --color-lp-bg: #f8faf7;
+  --color-lp-surface: #ffffff;
+  --color-lp-surface-low: #f0f5ef;
+  --color-lp-surface-lowest: #e8f0e9;
+  --color-lp-primary: #075c3c;
+  --color-lp-primary-container: #075c3c;
+  --color-lp-on-primary-container: #ffffff;
+  --color-lp-secondary: #3d5a4b;
+  --color-lp-on-surface: #172820;
+  --color-lp-on-surface-variant: #486053;
+  --color-lp-outline: #799486;
+  --color-lp-outline-variant: #d7e4d9;
+  --color-lp-slate-gray: #f0f5ef;
   color: var(--lp-on-surface);
 }
 
