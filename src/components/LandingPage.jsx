@@ -97,7 +97,7 @@ export default function LandingPage() {
         <section className="vt-close vt-section" aria-labelledby="vt-close-title"><div><span className="vt-kicker">04 / MAKE IT YOURS</span><h2 id="vt-close-title">Ready to make your space feel smarter?</h2><p>Tell us about your home or project. We'll help you explore the right setup.</p><a className="vt-button vt-button-cream" href="/contact-sales">Start a conversation <ArrowUpRight size={18} aria-hidden="true" /></a></div><div className="vt-close-art"><img src="/models/pcb_custom_front.png" alt="VikaTech custom switchboard PCB" loading="lazy" /></div></section>
       </main>
 
-      <footer className="vt-footer"><div className="vt-footer-brand"><img src="/vikatech_logo.png" alt="VikaTech" /><p>Connected control, designed for real life.</p></div><nav aria-label="Footer navigation"><a href="/contact-sales">Contact</a><a href="/faq">FAQ</a><a href="/partner-program">Partners</a><a href="/privacy-policy">Privacy</a><a href="/terms-of-service">Terms</a></nav><span>c {new Date().getFullYear()} VikaTech</span></footer>
+      <footer className="vt-footer"><div className="vt-footer-brand"><img src="/vikatech_logo.png" alt="VikaTech" /><p>Connected control, designed for real life.</p></div><nav aria-label="Footer navigation"><a href="/contact-sales">Contact</a><a href="/faq">FAQ</a><a href="/partner-program">Partners</a><a href="/privacy-policy">Privacy</a><a href="/terms-of-service">Terms</a></nav><span>&copy; {new Date().getFullYear()} VikaTech</span></footer>
     </div>
   );
 }
