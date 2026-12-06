@@ -20,6 +20,8 @@ import {
   Users,
   Video,
   VideoOff,
+  Volume1,
+  Volume2,
   VolumeX,
   X,
 } from 'lucide-react';
@@ -170,12 +172,15 @@ function useSpeakingIndicator(stream, audioEnabled) {
   return speaking;
 }
 
-function VideoFeed({ stream, muted = false, audioEnabled = true, label, avatarId, reactionEvents = [], cameraOff = false, fullScreen = false, compact = false, screenShare = false, handRaised = false, className = '' }) {
+function VideoFeed({ stream, muted = false, volume = 1, audioEnabled = true, label, avatarId, reactionEvents = [], cameraOff = false, fullScreen = false, compact = false, screenShare = false, handRaised = false, className = '' }) {
   const videoRef = useRef(null);
   const speaking = useSpeakingIndicator(stream, audioEnabled);
   useEffect(() => {
     if (videoRef.current && videoRef.current.srcObject !== stream) videoRef.current.srcObject = stream || null;
   }, [stream]);
+  useEffect(() => {
+    if (videoRef.current) videoRef.current.volume = Math.max(0, Math.min(1, volume));
+  }, [stream, volume]);
 
   return (
     <div className={`relative flex min-w-0 items-center justify-center overflow-hidden border border-slate-200 bg-slate-200 transition-[border-color,box-shadow,transform] duration-300 ease-out dark:border-white/10 dark:bg-[#202630] ${speaking ? 'border-emerald-400 shadow-[0_0_0_2px_rgba(52,211,153,0.5)]' : ''} ${compact ? 'aspect-video min-h-[84px] w-36 flex-none rounded-xl sm:min-h-[104px] lg:w-full' : fullScreen ? 'h-full min-h-0 rounded-xl sm:rounded-2xl' : 'aspect-video min-h-[180px] rounded-2xl'} ${className}`}>
@@ -239,6 +244,8 @@ export default function VikaMeetingRoom({
   const [avatarId, setAvatarId] = useState(DEFAULT_AVATAR_ID);
   const [avatarLoaded, setAvatarLoaded] = useState(false);
   const [reactionPickerOpen, setReactionPickerOpen] = useState(false);
+  const [audioControlsOpen, setAudioControlsOpen] = useState(false);
+  const [outputVolume, setOutputVolume] = useState(1);
   const [reactionEventsByUser, setReactionEventsByUser] = useState({});
   const [raiseHandCards, setRaiseHandCards] = useState([]);
   const [sidePanel, setSidePanel] = useState('people');
@@ -255,6 +262,7 @@ export default function VikaMeetingRoom({
   const channelRef = useRef(null);
   const panelDragStartRef = useRef(0);
   const roomSectionRef = useRef(null);
+  const audioControlsRef = useRef(null);
   const lastVideoTapRef = useRef(0);
   const fullscreenToggleAtRef = useRef(0);
   const connectionsRef = useRef(new Map());
@@ -311,6 +319,21 @@ export default function VikaMeetingRoom({
   };
 
   useEffect(() => { canManageRef.current = canManage; }, [canManage]);
+  useEffect(() => {
+    if (!audioControlsOpen) return undefined;
+    const closeOnOutsidePointer = (event) => {
+      if (!audioControlsRef.current?.contains(event.target)) setAudioControlsOpen(false);
+    };
+    const closeOnEscape = (event) => {
+      if (event.key === 'Escape') setAudioControlsOpen(false);
+    };
+    document.addEventListener('pointerdown', closeOnOutsidePointer);
+    document.addEventListener('keydown', closeOnEscape);
+    return () => {
+      document.removeEventListener('pointerdown', closeOnOutsidePointer);
+      document.removeEventListener('keydown', closeOnEscape);
+    };
+  }, [audioControlsOpen]);
   useEffect(() => { cameraEnabledRef.current = cameraEnabled; }, [cameraEnabled]);
   useEffect(() => { sharingScreenRef.current = sharingScreen; }, [sharingScreen]);
   useEffect(() => { avatarIdRef.current = avatarId; }, [avatarId]);
@@ -1295,17 +1318,17 @@ export default function VikaMeetingRoom({
           {presentationLayout ? <>
             <aside className="flex min-h-0 flex-row gap-2 overflow-x-auto overflow-y-hidden pb-1 lg:flex-col lg:overflow-x-hidden lg:overflow-y-auto lg:pr-1">
               <VideoFeed compact stream={sharingScreen ? null : localStream} muted label={`${currentUser.name || currentUser.email} (you)`} avatarId={avatarId} handRaised={handRaised} reactionEvents={reactionEventsByUser[String(currentUser.id)] || []} cameraOff={!cameraEnabled || sharingScreen} />
-              {remotePeople.map((person) => <VideoFeed compact key={person.id} stream={person.sharingScreen ? null : remoteFeeds[person.id]?.stream || null} label={person.name} avatarId={person.avatarId} handRaised={person.handRaised} reactionEvents={reactionEventsByUser[person.id] || []} cameraOff={person.sharingScreen || remoteCameraStates[person.id] === false} />)}
+              {remotePeople.map((person) => <VideoFeed compact key={person.id} stream={person.sharingScreen ? null : remoteFeeds[person.id]?.stream || null} volume={outputVolume} label={person.name} avatarId={person.avatarId} handRaised={person.handRaised} reactionEvents={reactionEventsByUser[person.id] || []} cameraOff={person.sharingScreen || remoteCameraStates[person.id] === false} />)}
             </aside>
             <div className="relative min-h-0 min-w-0 overflow-hidden rounded-xl bg-black sm:rounded-2xl">
-              <VideoFeed fullScreen stream={presenter.stream} muted={presenter.local} audioEnabled={!presenter.local} label={`Screen shared by ${presenter.local ? 'you' : presenter.name}`} avatarId={presenter.avatarId} handRaised={presenter.local ? handRaised : presenter.handRaised} reactionEvents={reactionEventsByUser[presenter.id] || []} cameraOff={!presenter.stream} screenShare />
+              <VideoFeed fullScreen stream={presenter.stream} muted={presenter.local} volume={outputVolume} audioEnabled={!presenter.local} label={`Screen shared by ${presenter.local ? 'you' : presenter.name}`} avatarId={presenter.avatarId} handRaised={presenter.local ? handRaised : presenter.handRaised} reactionEvents={reactionEventsByUser[presenter.id] || []} cameraOff={!presenter.stream} screenShare />
               {!presenter.stream && <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center text-xs font-bold text-white/70">Loading shared screen…</div>}
             </div>
           </> : <>
             <VideoFeed fullScreen={fullScreen} stream={localStream} muted audioEnabled={micEnabled} label={(currentUser.name || currentUser.email) + (isHost ? ' · Host' : ' · You')} avatarId={avatarId} handRaised={handRaised} reactionEvents={reactionEventsByUser[String(currentUser.id)] || []} cameraOff={!cameraEnabled && !sharingScreen} screenShare={sharingScreen} />
             {remoteTiles.map(([id, participant]) => {
               const person = remotePeople.find((item) => item.id === id);
-              return <VideoFeed fullScreen={fullScreen} key={id} stream={participant.stream} label={participant.name} avatarId={person?.avatarId} handRaised={person?.handRaised} reactionEvents={reactionEventsByUser[id] || []} cameraOff={remoteCameraStates[id] === false} screenShare={person?.sharingScreen} />;
+              return <VideoFeed fullScreen={fullScreen} key={id} stream={participant.stream} volume={outputVolume} label={participant.name} avatarId={person?.avatarId} handRaised={person?.handRaised} reactionEvents={reactionEventsByUser[id] || []} cameraOff={remoteCameraStates[id] === false} screenShare={person?.sharingScreen} />;
             })}
             {remoteTiles.length === 0 && fullScreen && <div className="pointer-events-none absolute left-1/2 top-4 z-10 -translate-x-1/2 rounded-full bg-black/55 px-3 py-1.5 text-[10px] font-bold text-white backdrop-blur">Waiting for your team to join</div>}
             {!fullScreen && remoteTiles.length === 0 && <div className="flex aspect-video min-h-[180px] flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white px-5 text-center dark:border-white/15 dark:bg-[#1b2129]"><Users size={22} className="text-slate-400 dark:text-white/35" /><p className="mt-2 text-xs font-bold text-slate-700 dark:text-white/75">Waiting for your team</p><p className="mt-1 text-[10px] text-slate-500 dark:text-white/40">Invite an admin to join the room.</p></div>}
@@ -1360,7 +1383,28 @@ export default function VikaMeetingRoom({
         <button type="button" onClick={toggleMic} aria-label={micEnabled ? 'Mute microphone' : 'Unmute microphone'} className={"flex h-11 w-11 items-center justify-center rounded-full border " + (micEnabled ? 'border-slate-300 bg-slate-100 text-slate-800 hover:bg-slate-200 dark:border-white/15 dark:bg-white/[.08] dark:text-white dark:hover:bg-white/[.15]' : 'border-red-400/30 bg-red-600 text-white')}>{micEnabled ? <Mic size={17} /> : <MicOff size={17} />}</button>
         <button type="button" onClick={() => void toggleCamera()} aria-label={sharingScreen ? 'Camera paused while presenting' : cameraEnabled ? 'Turn camera off' : 'Turn camera on'} title={sharingScreen ? 'Camera is paused while presenting' : undefined} disabled={cameraPending || !localStream || sharingScreen} className={"flex h-10 w-10 items-center justify-center rounded-full border disabled:cursor-not-allowed disabled:opacity-40 sm:h-11 sm:w-11 " + (cameraEnabled ? 'border-slate-300 bg-slate-100 text-slate-800 hover:bg-slate-200 dark:border-white/15 dark:bg-white/[.08] dark:text-white dark:hover:bg-white/[.15]' : 'border-red-400/30 bg-red-600 text-white')}>{cameraPending ? <LoaderCircle size={16} className="animate-spin" /> : cameraEnabled ? <Video size={17} /> : <VideoOff size={17} />}</button>
         <button type="button" onClick={() => void toggleScreenShare()} aria-label={sharingScreen ? 'Stop presenting' : screenShareAvailable ? 'Present screen' : 'Screen sharing unavailable on this device'} title={sharingScreen ? 'Stop presenting' : screenShareAvailable ? 'Present screen' : 'Use the VikaTech desktop app or a desktop browser to present'} aria-pressed={sharingScreen} disabled={sharingPending || !localStream || (!screenShareAvailable && !sharingScreen)} className={"flex h-11 w-11 items-center justify-center rounded-full border disabled:cursor-not-allowed disabled:opacity-40 " + (sharingScreen ? 'border-emerald-300/30 bg-emerald-700 text-white dark:bg-emerald-600' : 'border-slate-300 bg-slate-100 text-slate-800 hover:bg-slate-200 dark:border-white/15 dark:bg-white/[.08] dark:text-white dark:hover:bg-white/[.15]')}>{sharingPending ? <LoaderCircle size={16} className="animate-spin" /> : <MonitorUp size={17} />}</button>
-        {canManage && <button type="button" onClick={() => void muteEveryone()} aria-label="Mute all participants" title="Mute all participants" className="flex h-10 w-10 items-center justify-center rounded-full border border-red-400/30 bg-red-600 text-white hover:bg-red-700 sm:h-11 sm:w-11"><VolumeX size={17} /></button>}
+        <div className="relative" ref={audioControlsRef}>
+          <button type="button" onClick={() => setAudioControlsOpen((open) => !open)} aria-label="Open audio controls" aria-controls="vika-meeting-audio-controls" aria-expanded={audioControlsOpen} title="Audio controls" className={`flex h-10 w-10 items-center justify-center rounded-full border transition duration-200 hover:scale-105 active:scale-95 sm:h-11 sm:w-11 ${audioControlsOpen ? 'border-emerald-300/30 bg-emerald-700 text-white dark:bg-emerald-600' : outputVolume === 0 ? 'border-red-400/30 bg-red-600 text-white' : 'border-slate-300 bg-slate-100 text-slate-800 hover:bg-slate-200 dark:border-white/15 dark:bg-white/[.08] dark:text-white dark:hover:bg-white/[.15]'}`}>
+            {outputVolume === 0 ? <VolumeX size={17} /> : outputVolume < 0.5 ? <Volume1 size={17} /> : <Volume2 size={17} />}
+          </button>
+          {audioControlsOpen && <div id="vika-meeting-audio-controls" role="group" aria-label="Meeting audio controls" className="meeting-audio-popover absolute bottom-[calc(100%+0.75rem)] left-1/2 z-50 w-[min(18rem,calc(100vw-1.5rem))] rounded-2xl border border-slate-200 bg-white p-3 text-slate-900 shadow-2xl dark:border-white/10 dark:bg-[#202630] dark:text-white">
+            <div className="flex items-center justify-between gap-3">
+              <div><p className="text-xs font-black">Audio controls</p><p className="mt-0.5 text-[10px] text-slate-500 dark:text-white/50">Adjust what you hear</p></div>
+              <button type="button" onClick={() => setAudioControlsOpen(false)} aria-label="Close audio controls" className="flex h-7 w-7 items-center justify-center rounded-full text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 dark:text-white/55 dark:hover:bg-white/10 dark:hover:text-white"><X size={14} /></button>
+            </div>
+            <div className="mt-3 rounded-xl bg-slate-100 p-2.5 dark:bg-white/[.05]">
+              <div className="mb-2 flex items-center justify-between gap-2"><label htmlFor="vika-meeting-output-volume" className="text-[10px] font-bold">Speaker volume</label><span className="min-w-9 text-right text-[10px] font-black tabular-nums text-emerald-700 dark:text-emerald-300">{Math.round(outputVolume * 100)}%</span></div>
+              <div className="flex items-center gap-2"><VolumeX size={14} className="shrink-0 text-slate-500 dark:text-white/50" /><input id="vika-meeting-output-volume" type="range" min="0" max="1" step="0.01" value={outputVolume} onChange={(event) => setOutputVolume(Number(event.target.value))} aria-label="Speaker volume" className="h-2 min-w-0 flex-1 cursor-pointer accent-emerald-600" /><Volume2 size={15} className="shrink-0 text-slate-600 dark:text-white/70" /></div>
+            </div>
+            {canManage && <div className="mt-3 border-t border-slate-200 pt-3 dark:border-white/10">
+              <p className="mb-2 text-[9px] font-black uppercase tracking-[.14em] text-slate-500 dark:text-white/45">Host controls</p>
+              <button type="button" onClick={() => void muteEveryone()} className="flex min-h-11 w-full items-center gap-2.5 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-left transition duration-200 hover:-translate-y-0.5 hover:bg-red-100 active:translate-y-0 dark:border-red-400/20 dark:bg-red-500/10 dark:hover:bg-red-500/15">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-red-600 text-white"><VolumeX size={15} /></span>
+                <span><span className="block text-[10px] font-black text-red-800 dark:text-red-200">Mute all participants</span><span className="mt-0.5 block text-[9px] text-slate-600 dark:text-white/50">They can unmute themselves afterward</span></span>
+              </button>
+            </div>}
+          </div>}
+        </div>
         <button type="button" onClick={() => void raiseHand()} aria-label={handRaised ? 'Lower hand' : 'Raise hand'} title={handRaised ? 'Lower hand' : 'Raise hand'} aria-pressed={handRaised} className={"flex h-11 w-11 items-center justify-center rounded-full border transition-colors " + (handRaised ? 'border-amber-500 bg-amber-500 text-white shadow-md shadow-amber-900/20 dark:border-amber-400 dark:bg-amber-500 dark:text-slate-950' : 'border-amber-300 bg-amber-50 text-slate-900 hover:bg-amber-100 dark:border-amber-300/20 dark:bg-amber-300/[.08] dark:text-white dark:hover:bg-amber-300/15')}><Hand size={18} /></button>
         <div className="relative"><button type="button" onClick={() => setReactionPickerOpen((open) => !open)} aria-label="Choose a meeting reaction" aria-expanded={reactionPickerOpen} className={"flex h-10 w-10 items-center justify-center rounded-full border sm:h-11 sm:w-11 " + (reactionPickerOpen ? 'border-emerald-300/30 bg-emerald-700 text-white dark:bg-emerald-600' : 'border-slate-300 bg-slate-100 text-slate-800 hover:bg-slate-200 dark:border-white/15 dark:bg-white/[.08] dark:text-white dark:hover:bg-white/[.15]')}><Smile size={17} /></button>
           {reactionPickerOpen && <div className="absolute bottom-12 left-1/2 z-40 flex -translate-x-1/2 gap-1.5 rounded-2xl border border-slate-200 bg-white p-2 shadow-2xl animate-fade-in dark:border-white/10 dark:bg-[#202630]" role="group" aria-label="Send a meeting reaction">{MEETING_REACTIONS.map((reaction) => <button key={reaction.id} type="button" onClick={() => void sendReaction(reaction.id)} aria-label={reaction.label} title={reaction.label} className="flex h-10 w-10 items-center justify-center rounded-xl transition hover:-translate-y-1 hover:scale-110 hover:bg-slate-100 active:scale-95 dark:hover:bg-white/10"><Image src={`/meeting/reactions/${reaction.id}.svg`} width={28} height={28} unoptimized alt="" aria-hidden="true" /></button>)}</div>}
