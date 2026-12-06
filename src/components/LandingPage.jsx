@@ -8,6 +8,8 @@ import DashboardTools from "./DashboardTools";
 import LandingHero from "./LandingHero";
 import LandingAudience from "./LandingAudience";
 import LandingHardware from "./LandingHardware";
+import LandingHardwareStory from "./LandingHardwareStory";
+import LandingFeatureMap from "./LandingFeatureMap";
 import LandingDualPlane from "./LandingDualPlane";
 import LandingShowcase from "./LandingShowcase";
 import LandingAnalytics from "./LandingAnalytics";
@@ -18,11 +20,13 @@ import LandingCta from "./LandingCta";
 import LandingFooter from "./LandingFooter";
 import LandingDownloadCenter from "./LandingDownloadCenter";
 import { copyTextToClipboard } from "@/lib/clipboard";
+import "./landing-experience.css";
 
 const NAV_ITEMS = [
   { id: "home", label: "Home", target: "top" },
   { id: "commercial", label: "Commercial", target: "commercial" },
   { id: "v4", label: "The V4", target: "v4" },
+  { id: "components", label: "Inside the system", target: "components" },
   { id: "dual-plane", label: "Dual-Plane", target: "dual-plane" },
   { id: "showcase3d", label: "3D Explorer", target: "showcase3d" },
   { id: "analytics", label: "Analytics", target: "analytics" },
@@ -96,6 +100,7 @@ export default function LandingPage() {
     const sectionIds = [
       "commercial",
       "v4",
+      "components",
       "dual-plane",
       "showcase3d",
       "analytics",
@@ -158,7 +163,7 @@ export default function LandingPage() {
   };
 
   return (
-    <div className="bg-lp-bg text-lp-on-surface font-body-md selection:bg-lp-primary-container selection:text-lp-on-primary-container min-h-screen">
+    <div className="vikatech-landing bg-lp-bg text-lp-on-surface font-body-md selection:bg-lp-primary-container selection:text-lp-on-primary-container min-h-screen">
       <LandingPageHeader
         activeNav={activeNav}
         activeNavClass={navLinkClass}
@@ -188,12 +193,14 @@ export default function LandingPage() {
         <LandingHero handleScroll={handleScroll} />
         <LandingAudience router={router} handleScroll={handleScroll} />
         <LandingHardware />
+        <LandingHardwareStory handleScroll={handleScroll} />
         <LandingDualPlane />
         <LandingShowcase
           activeTab3D={activeTab3D}
           setActiveTab3D={setActiveTab3D}
         />
         <LandingAnalytics videoRef={videoRef} />
+        <LandingFeatureMap router={router} />
         <LandingJourney />
         <SoftwareSubscriptionSection />
         <VoiceSubscriptionSection />
