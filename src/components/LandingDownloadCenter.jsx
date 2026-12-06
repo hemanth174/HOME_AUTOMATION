@@ -152,8 +152,6 @@ export default function LandingDownloadCenter() {
           </div>
           <a
             href={RELEASES_PAGE}
-            target="_blank"
-            rel="noreferrer"
             className="inline-flex w-fit items-center gap-2 rounded border border-lp-outline-variant px-4 py-2.5 font-label-caps text-[10px] font-bold text-lp-on-surface transition-colors hover:border-lp-primary-container hover:text-lp-primary-container"
           >
             <GitBranch size={14} aria-hidden="true" />

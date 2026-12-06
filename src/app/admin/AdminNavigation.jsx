@@ -23,6 +23,7 @@ import {
   Check,
 } from 'lucide-react';
 import ThemeToggle from '@/components/ThemeToggle';
+import { copyTextToClipboard } from '@/lib/clipboard';
 
 const tabIcons = {
   orders: Inbox,
@@ -92,7 +93,7 @@ export default function AdminNavigation({
   const copyLink = async () => {
     if (!activeMeeting?.url) return;
     try {
-      await navigator.clipboard.writeText(activeMeeting.url);
+      await copyTextToClipboard(activeMeeting.url);
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1600);
     } catch {
@@ -111,7 +112,7 @@ export default function AdminNavigation({
       </div>
       <p className="mt-1.5 truncate font-mono text-[9px] text-text-muted">{activeMeeting.url.replace(/^https:\/\//, '')}</p>
       <div className="mt-3 flex gap-2">
-        <a href={activeMeeting.url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-2 text-[10px] font-black text-white hover:bg-emerald-700"><ExternalLink size={12} /> Open call</a>
+        <a href={activeMeeting.url} className="inline-flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-2 text-[10px] font-black text-white hover:bg-emerald-700"><ExternalLink size={12} /> Open call</a>
         <button type="button" onClick={() => void copyLink()} aria-label="Copy meeting link" className="inline-flex min-h-9 w-10 shrink-0 items-center justify-center rounded-xl border border-border bg-card text-text-muted hover:text-text">{copied ? <Check size={13} className="text-emerald-600" /> : <Copy size={13} />}</button>
       </div>
       <button type="button" onClick={() => { selectTab('meetings'); onDismissMeetingPrompt(); }} className="mt-2 inline-flex items-center gap-1 text-[10px] font-bold text-text-muted hover:text-text">Open meeting panel <ChevronDown size={12} className="-rotate-90" /></button>
