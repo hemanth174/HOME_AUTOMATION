@@ -88,3 +88,7 @@
 @media (prefers-reduced-motion: reduce) { .vt-landing { scroll-behavior: auto; }.vt-landing *, .vt-landing *::before, .vt-landing *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; }.vt-button:hover { transform: none; } }
 
 .vt-brand img, .vt-footer-brand img { filter: grayscale(1) contrast(1.25); mix-blend-mode: multiply; }
+@media (max-width: 680px) {
+  .vt-hero-bottom { color: #fff; text-shadow: 0 1px 5px rgba(10,27,52,.8); }
+  .vt-hero-bottom a { color: #fff; border-color: rgba(255,255,255,.85); background: rgba(16,42,79,.28); }
+}
