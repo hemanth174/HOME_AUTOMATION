@@ -87,7 +87,7 @@
 @media (prefers-reduced-motion: reduce) { .vt-landing { scroll-behavior: auto; }.vt-landing *, .vt-landing *::before, .vt-landing *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; }.vt-button:hover { transform: none; } }
 
 .vt-brand img, .vt-footer-brand img { filter: grayscale(1) contrast(1.25); mix-blend-mode: multiply; }
-.vt-hero-light-control { position: absolute; z-index: 3; right: 0; bottom: 0; min-width: 300px; width: min(520px,56%); justify-content: center; display: flex; align-items: center; gap: 12px; padding: 16px 20px 16px 24px; border: 1px solid rgba(255,255,255,.85); border-right: 0; border-bottom: 0; border-radius: 64px 0 48px 0; background: rgba(250,251,253,.95); box-shadow: 0 -12px 38px rgba(18,39,68,.2); backdrop-filter: blur(18px); color: #20324d; }
+.vt-hero-light-control { position: absolute; z-index: 3; right: 0; bottom: 0; min-width: 300px; width: min(520px,56%); justify-content: center; display: flex; align-items: center; gap: 12px; padding: 16px 20px 16px 24px; border: 1px solid rgba(255,255,255,.85); border-right: 0; border-bottom: 0; border-radius: 64px 0 0 0; background: rgba(250,251,253,.95); box-shadow: 0 -12px 38px rgba(18,39,68,.2); backdrop-filter: blur(18px); color: #20324d; }
 .vt-hero-light-icon { width: 38px; height: 38px; flex: 0 0 auto; display: grid; place-items: center; border-radius: 12px; color: #6a7789; background: #e9edf2; transition: color .25s ease, background .25s ease, box-shadow .25s ease; }
 .vt-hero-light-icon.is-on { color: #b6782c; background: #fff0d6; box-shadow: inset 0 0 0 1px #f0dbb9; }
 .vt-hero-light-copy { display: flex; flex: 1; flex-direction: column; gap: 3px; }
@@ -100,7 +100,7 @@
 @media (max-width: 680px) {
   .vt-hero-bottom { color: #fff; text-shadow: 0 1px 5px rgba(10,27,52,.8); }
   .vt-hero-bottom a { color: #fff; border-color: rgba(255,255,255,.85); background: rgba(16,42,79,.28); }
-  .vt-hero-light-control { right: 0; bottom: 0; min-width: 0; width: min(265px,100%); padding: 10px 14px; gap: 10px; border-radius: 48px 0 32px 0; }
+  .vt-hero-light-control { right: 0; bottom: 0; min-width: 0; width: min(265px,100%); padding: 10px 14px; gap: 10px; border-radius: 48px 0 0 0; }
   .vt-hero-light-icon { width: 35px; height: 35px; }
 }
 
