@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { Download } from "lucide-react";
+import ThemeToggle from "./ThemeToggle";
 
 export default function LandingPageHeader({
   activeNav,
@@ -29,7 +30,7 @@ export default function LandingPageHeader({
 
   return (
     <>
-      <header className="fixed top-0 z-50 flex min-h-16 w-full items-center justify-between gap-3 border-b border-lp-outline-variant bg-lp-bg/85 px-3 py-2 sm:px-5 md:px-6 md:py-2.5 lp-glass-blur">
+      <header className="fixed top-0 z-50 flex min-h-16 w-full items-center justify-between gap-3 border-b border-lp-outline-variant bg-lp-bg/85 px-3 py-2 sm:px-5 md:min-h-0 md:px-6 md:py-4 lp-glass-blur">
         <div className="flex min-w-0 shrink-0 items-center gap-2">
           <div className="relative flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden select-none sm:hidden">
             <img
@@ -50,14 +51,59 @@ export default function LandingPageHeader({
             />
           </div>
         </div>
-        <nav className="hidden xl:flex gap-4 font-label-caps text-[11px] tracking-tight items-center" aria-label="Landing page sections">
-          {navItems.map((item) => (
-            <button key={item.id} type="button" onClick={() => handleScroll(item.target)} className={item.id === "downloads" ? "inline-flex items-center gap-1.5 rounded-full border border-lp-primary-container/50 px-3 py-2 font-bold text-lp-primary-container transition-colors hover:bg-lp-primary-container/10" : activeNavClass(item.id)}>
-              {item.id === "downloads" && <Download size={13} aria-hidden="true" />}{item.label}
-            </button>
-          ))}
+        <nav className="hidden lg:flex gap-3 xl:gap-8 font-label-caps text-[10px] xl:text-[12px] tracking-tight items-center">
+          <button
+            onClick={() => handleScroll("top")}
+            className={activeNavClass("home")}
+          >
+            Home
+          </button>
+          <button
+            onClick={() => handleScroll("commercial")}
+            className={activeNavClass("commercial")}
+          >
+            Commercial
+          </button>
+          <button
+            onClick={() => handleScroll("v4")}
+            className={activeNavClass("v4")}
+          >
+            The V4
+          </button>
+          <button
+            onClick={() => handleScroll("dual-plane")}
+            className={activeNavClass("dual-plane")}
+          >
+            Dual-Plane
+          </button>
+          <button
+            onClick={() => handleScroll("showcase3d")}
+            className={activeNavClass("showcase3d")}
+          >
+            3D Explorer
+          </button>
+          <button
+            onClick={() => handleScroll("analytics")}
+            className={activeNavClass("analytics")}
+          >
+            Analytics
+          </button>
+          <button
+            onClick={() => handleScroll("journey")}
+            className={activeNavClass("journey")}
+          >
+            Our Journey
+          </button>
+          <button
+            onClick={() => handleScroll("downloads")}
+            className="inline-flex items-center gap-1.5 rounded-full border border-lp-primary-container/50 px-3 py-2 font-label-caps text-[10px] font-bold text-lp-primary-container transition-colors hover:bg-lp-primary-container/10"
+          >
+            <Download size={13} aria-hidden="true" />
+            Get the app
+          </button>
         </nav>
         <div className="flex shrink-0 items-center gap-2.5 sm:gap-3 md:gap-4">
+          <ThemeToggle size={14} className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full border border-lp-outline-variant text-lp-on-surface-variant transition-colors hover:bg-lp-primary-container/10 hover:text-lp-primary disabled:cursor-wait disabled:opacity-70 sm:h-9 sm:w-9" />
           <button
             ref={cartRef}
             onClick={() => router.push("/contact-sales")}
@@ -84,7 +130,7 @@ export default function LandingPageHeader({
           </button>
         </div>
       </header>
-      <div className="xl:hidden fixed top-[64px] left-0 right-0 z-30 bg-lp-bg/85 lp-glass-blur border-b border-lp-outline-variant/60">
+      <div className="lg:hidden fixed top-[64px] left-0 right-0 z-30 bg-lp-bg/85 lp-glass-blur border-b border-lp-outline-variant/60">
         <div
           ref={mobileNavRef}
           className="flex gap-2 overflow-x-auto px-3 py-2 scrollbar-none"
@@ -95,6 +141,7 @@ export default function LandingPageHeader({
               key={item.id}
               data-nav-id={item.id}
               onClick={() => handleScroll(item.target)}
+              onMouseEnter={() => handleScroll(item.target)}
               className={`shrink-0 min-h-[36px] px-3.5 rounded-full border text-[11px] font-label-caps font-bold whitespace-nowrap transition-all cursor-pointer hover:border-lp-primary-container hover:text-lp-primary hover:bg-lp-primary-container/10 ${
                 activeNav === item.id
                   ? "bg-lp-primary-container text-lp-on-primary-container border-lp-primary-container"
