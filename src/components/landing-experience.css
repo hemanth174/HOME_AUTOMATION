@@ -40,9 +40,9 @@
 .vt-hero-photo { position: absolute; inset: 0; z-index: -3; background: url('/hero-vikatech-home.png') center center / cover no-repeat; }
 .vt-hero::after { content: ''; position: absolute; inset: 0; z-index: -2; background: linear-gradient(90deg,rgba(195,219,247,.78) 0%,rgba(200,223,250,.34) 30%,transparent 60%); pointer-events: none; }
 .vt-hero-light-effects { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
-.vt-window-dimmer { position: absolute; display: block; opacity: 0; background: linear-gradient(145deg,rgba(19,36,60,.28),rgba(11,25,44,.78)); mix-blend-mode: multiply; transition: opacity 1.15s cubic-bezier(.2,.65,.25,1); }
-.vt-window-dimmer-upper { top: 13%; right: 0; width: 43%; height: 32%; clip-path: polygon(17% 3%,100% 0,100% 100%,0 88%); }
-.vt-window-dimmer-lower { top: 49%; right: 0; width: 56%; height: 32%; clip-path: polygon(10% 0,100% 0,100% 100%,0 88%); }
+.vt-window-dimmer { position: absolute; display: block; opacity: 0; mix-blend-mode: multiply; transition: opacity 1.15s cubic-bezier(.2,.65,.25,1); will-change: opacity; }
+.vt-window-dimmer-upper { top: 15%; right: 0; width: 42%; height: 29%; background: radial-gradient(ellipse at 64% 53%,rgba(12,25,44,.82) 0%,rgba(12,25,44,.66) 70%,rgba(12,25,44,0) 100%); }
+.vt-window-dimmer-lower { top: 50%; right: 0; width: 55%; height: 33%; background: radial-gradient(ellipse at 68% 48%,rgba(12,25,44,.88) 0%,rgba(12,25,44,.72) 72%,rgba(12,25,44,0) 100%); }
 .vt-hero.is-lights-off .vt-window-dimmer { opacity: 1; }
 .vt-hero-content { position: relative; display: flex; flex-direction: column; align-items: start; justify-content: center; min-height: min(770px,calc(100svh - 110px)); width: min(56%,680px); padding: 80px clamp(38px,6vw,110px) 112px; padding-right: 0; }
 .vt-kicker { display: inline-block; color: #284a7d; font: 700 .69rem/1.4 var(--font-jetbrains-mono),monospace; letter-spacing: .14em; }
@@ -105,5 +105,5 @@
   .vt-hero-light-icon { width: 35px; height: 35px; }
 }
 
-@media (max-width: 680px) { .vt-window-dimmer-upper { display: none; } .vt-window-dimmer-lower { top: 53%; left: 10%; right: 0; width: 90%; height: 34%; clip-path: polygon(10% 0,100% 0,100% 100%,0 90%); } }
+@media (max-width: 680px) { .vt-window-dimmer-upper { display: none; } .vt-window-dimmer-lower { top: 55%; left: 10%; right: 0; width: 90%; height: 29%; background: radial-gradient(ellipse at 66% 42%,rgba(12,25,44,.78) 0%,rgba(12,25,44,.6) 72%,rgba(12,25,44,0) 100%); } }
 @media (prefers-reduced-motion: reduce) { .vt-window-dimmer { transition-duration: .01ms; } }
