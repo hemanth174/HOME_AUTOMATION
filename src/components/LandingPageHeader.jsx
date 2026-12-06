@@ -29,7 +29,7 @@ export default function LandingPageHeader({
 
   return (
     <>
-      <header className="fixed top-0 z-50 flex min-h-16 w-full items-center justify-between gap-3 border-b border-lp-outline-variant bg-lp-bg/85 px-3 py-2 sm:px-5 md:min-h-0 md:px-6 md:py-4 lp-glass-blur">
+      <header className="fixed top-0 z-50 flex min-h-16 w-full items-center justify-between gap-3 border-b border-lp-outline-variant bg-lp-bg/85 px-3 py-2 sm:px-5 md:px-6 md:py-2.5 lp-glass-blur">
         <div className="flex min-w-0 shrink-0 items-center gap-2">
           <div className="relative flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden select-none sm:hidden">
             <img
@@ -50,7 +50,7 @@ export default function LandingPageHeader({
             />
           </div>
         </div>
-        <nav className="hidden lg:flex gap-3 xl:gap-5 font-label-caps text-[10px] xl:text-[11px] tracking-tight items-center" aria-label="Landing page sections">
+        <nav className="hidden xl:flex gap-4 font-label-caps text-[11px] tracking-tight items-center" aria-label="Landing page sections">
           {navItems.map((item) => (
             <button key={item.id} type="button" onClick={() => handleScroll(item.target)} className={item.id === "downloads" ? "inline-flex items-center gap-1.5 rounded-full border border-lp-primary-container/50 px-3 py-2 font-bold text-lp-primary-container transition-colors hover:bg-lp-primary-container/10" : activeNavClass(item.id)}>
               {item.id === "downloads" && <Download size={13} aria-hidden="true" />}{item.label}
@@ -84,7 +84,7 @@ export default function LandingPageHeader({
           </button>
         </div>
       </header>
-      <div className="lg:hidden fixed top-[64px] left-0 right-0 z-30 bg-lp-bg/85 lp-glass-blur border-b border-lp-outline-variant/60">
+      <div className="xl:hidden fixed top-[64px] left-0 right-0 z-30 bg-lp-bg/85 lp-glass-blur border-b border-lp-outline-variant/60">
         <div
           ref={mobileNavRef}
           className="flex gap-2 overflow-x-auto px-3 py-2 scrollbar-none"
