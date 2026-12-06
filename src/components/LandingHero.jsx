@@ -23,7 +23,7 @@ export default function LandingHero({ handleScroll }) {
         <div className="lp-hero-art-grid" />
         <div className="lp-hero-halo" />
         <div className="lp-hero-board"><img src="/models/pcb_custom_front.png" alt="VikaTech custom PCB front view" fetchPriority="high" /></div>
-        <span className="lp-hero-art-label lp-hero-label-top">DESIGNED FOR THE REAL WORLD <span>?</span></span>
+        <span className="lp-hero-art-label lp-hero-label-top">DESIGNED FOR THE REAL WORLD <MoveUpRight size={15} aria-hidden="true" /></span>
         <span className="lp-hero-art-label lp-hero-label-bottom">CUSTOM V4 CIRCUIT BOARD <span>01 / 03</span></span>
       </div>
       <button type="button" className="lp-hero-scroll" onClick={() => handleScroll("commercial")}>Discover the experience <ArrowDown size={16} aria-hidden="true" /></button>
