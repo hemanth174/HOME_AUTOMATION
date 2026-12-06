@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
-import { ArrowDown, ArrowRight, ArrowUpRight, Menu, Power, X } from "lucide-react";
+import { ArrowDown, ArrowRight, ArrowUpRight, Lightbulb, Menu, X } from "lucide-react";
 import "./landing-experience.css";
 
 const ThreeModelViewer = dynamic(() => import("./ThreeModelViewer"), { ssr: false });
@@ -24,7 +24,7 @@ export default function LandingPage() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [activeChapter, setActiveChapter] = useState(0);
   const [hardwareVisible, setHardwareVisible] = useState(false);
-  const [demoOn, setDemoOn] = useState(true);
+  const [heroLightsOn, setHeroLightsOn] = useState(true);
   const hardwareRef = useRef(null);
 
   useEffect(() => {
@@ -46,6 +46,11 @@ export default function LandingPage() {
     return () => { reveal.disconnect(); stepObserver.disconnect(); };
   }, []);
 
+  useEffect(() => {
+    const lightsOffImage = new Image();
+    lightsOffImage.src = "/hero-vikatech-home-off.png";
+  }, []);
+
   return (
     <div className="vt-landing">
       <header className="vt-header">
@@ -59,13 +64,18 @@ export default function LandingPage() {
       </header>
 
       <main id="top">
-        <section className="vt-hero" aria-labelledby="vt-hero-title">
-          <div className="vt-hero-photo" role="img" aria-label="Warmly lit modern home at dusk" />
+        <section className={`vt-hero ${heroLightsOn ? "is-lights-on" : "is-lights-off"}`} aria-labelledby="vt-hero-title">
+          <div className="vt-hero-photo" role="img" aria-label={heroLightsOn ? "Warmly lit modern home at dusk" : "Modern home at dusk with its interior lights off"} style={{ backgroundImage: heroLightsOn ? "url('/hero-vikatech-home.png')" : "url('/hero-vikatech-home-off.png')" }} />
           <div className="vt-hero-content">
             <span className="vt-kicker">VIKATECH / SMART HOME SYSTEM</span>
             <h1 id="vt-hero-title">A better way<br />to feel <em>at home.</em></h1>
             <p>Control your space from the wall or your phone. Thoughtful hardware and simple software work together to make everyday living easier.</p>
             <div className="vt-hero-actions"><a className="vt-button vt-button-dark" href="#experience">Discover VikaTech <ArrowRight size={18} aria-hidden="true" /></a><a className="vt-button vt-button-light" href="/contact-sales">Talk to our team <ArrowUpRight size={18} aria-hidden="true" /></a></div>
+          </div>
+          <div className="vt-hero-light-control">
+            <span className={`vt-hero-light-icon ${heroLightsOn ? "is-on" : ""}`}><Lightbulb size={19} aria-hidden="true" /></span>
+            <span className="vt-hero-light-copy"><small>LIVING ROOM</small><strong>{heroLightsOn ? "Lights are on" : "Lights are off"}</strong></span>
+            <button className="vt-hero-light-toggle" type="button" role="switch" aria-checked={heroLightsOn} aria-label={heroLightsOn ? "Turn the house lights off" : "Turn the house lights on"} onClick={() => setHeroLightsOn((on) => !on)}><span /></button>
           </div>
           <div className="vt-hero-bottom"><span>HOME AUTOMATION, MADE HUMAN</span><a href="#experience" aria-label="Scroll to experience"><ArrowDown size={19} aria-hidden="true" /></a><span>01 / 04</span></div>
         </section>
@@ -91,7 +101,6 @@ export default function LandingPage() {
 
         <section className="vt-platform vt-section" id="platform" aria-labelledby="vt-platform-title">
           <div className="vt-platform-copy"><span className="vt-kicker">03 / THE PLATFORM</span><h2 id="vt-platform-title">Your home, in sync.</h2><p>Turn a device on, set a routine, or check its history. VikaTech brings the daily controls together in a dashboard that works across your devices.</p><div className="vt-platform-links"><a href="/boards">Boards <ArrowUpRight size={16} aria-hidden="true" /></a><a href="/presets">Presets <ArrowUpRight size={16} aria-hidden="true" /></a><a href="/schedules">Schedules <ArrowUpRight size={16} aria-hidden="true" /></a><a href="/analytics">Analytics <ArrowUpRight size={16} aria-hidden="true" /></a><a href="/logs">Activity <ArrowUpRight size={16} aria-hidden="true" /></a></div><a className="vt-button vt-button-dark" href="/login">Open the dashboard <ArrowRight size={18} aria-hidden="true" /></a></div>
-          <div className="vt-demo-shell"><div className="vt-demo-top"><span><span className="vt-demo-dot" /> VIKATECH HOME</span><span>INTERACTIVE PREVIEW</span></div><div className="vt-demo-body"><span className="vt-demo-overline">LIVING ROOM</span><h3>Feel right at home.</h3><p>Try a simple switch preview.</p><div className={`vt-light-scene ${demoOn ? "is-on" : ""}`}><div className="vt-lamp"><span className="vt-lamp-shade" /><span className="vt-lamp-pole" /><span className="vt-lamp-base" /></div><span>{demoOn ? "Warm evening light" : "Lights are off"}</span></div><button type="button" className="vt-demo-control" onClick={() => setDemoOn((on) => !on)} aria-pressed={demoOn} aria-label={demoOn ? "Turn preview light off" : "Turn preview light on"}><span><Power size={19} aria-hidden="true" /> Ceiling light</span><span className="vt-demo-switch"><i /></span></button></div></div>
         </section>
 
         <section className="vt-close vt-section" aria-labelledby="vt-close-title"><div><span className="vt-kicker">04 / MAKE IT YOURS</span><h2 id="vt-close-title">Ready to make your space feel smarter?</h2><p>Tell us about your home or project. We'll help you explore the right setup.</p><a className="vt-button vt-button-cream" href="/contact-sales">Start a conversation <ArrowUpRight size={18} aria-hidden="true" /></a></div><div className="vt-close-art"><img src="/models/pcb_custom_front.png" alt="VikaTech custom switchboard PCB" loading="lazy" /></div></section>
