@@ -1,7 +1,7 @@
 {
   "name": "vikatech-desktop",
   "productName": "VikaTech",
-  "version": "1.0.13",
+  "version": "1.0.14",
   "description": "The VikaTech smart-home web experience as a focused Windows desktop app.",
   "private": true,
   "main": "main.cjs",
