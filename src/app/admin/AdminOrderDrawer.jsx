@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Check, Copy, ExternalLink, MapPin, Phone, User, X } from "lucide-react";
+import { copyTextToClipboard } from '@/lib/clipboard';
 
 export default function AdminOrderDrawer({
   order,
@@ -21,11 +22,15 @@ export default function AdminOrderDrawer({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [onClose]);
 
-  const copyAddress = () => {
+  const copyAddress = async () => {
     if (!order.address) return;
-    navigator.clipboard?.writeText(order.address);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    try {
+      await copyTextToClipboard(order.address);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setCopied(false);
+    }
   };
 
   return (

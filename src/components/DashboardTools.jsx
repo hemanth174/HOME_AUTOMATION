@@ -2,8 +2,9 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { ArrowUp, Copy, ExternalLink, Headset, Maximize2, Minimize2, Printer, RefreshCw, X } from 'lucide-react';
+import { ArrowUp, Copy, Headset, Maximize2, Minimize2, Printer, RefreshCw, X } from 'lucide-react';
 import { DASHBOARD_SHORTCUTS, readShortcuts } from '@/lib/dashboardShortcuts';
+import { copyTextToClipboard } from '@/lib/clipboard';
 
 function isEditable(target) {
   return target instanceof Element && Boolean(target.closest('input, textarea, select, [contenteditable], [role="textbox"]'));
@@ -92,7 +93,7 @@ export default function DashboardTools({ userId, contextOnly = false }) {
   const copyPageLink = async () => {
     setMenu(null);
     try {
-      await navigator.clipboard.writeText(window.location.href);
+      await copyTextToClipboard(window.location.href);
       notify('Page link copied.');
     } catch {
       notify('Could not copy the link. Check browser clipboard access.');
@@ -112,7 +113,6 @@ export default function DashboardTools({ userId, contextOnly = false }) {
   const pageActions = [
     { label: 'Reload page', icon: RefreshCw, detail: 'Ctrl + R', run: () => window.location.reload() },
     { label: 'Copy page link', icon: Copy, run: copyPageLink },
-    { label: 'Open in new tab', icon: ExternalLink, run: () => { setMenu(null); window.open(window.location.href, '_blank', 'noopener,noreferrer'); } },
     { label: 'Print page', icon: Printer, detail: 'Ctrl + P', run: () => { setMenu(null); window.requestAnimationFrame(() => window.print()); } },
     { label: fullscreen ? 'Exit full screen' : 'Full screen', icon: fullscreen ? Minimize2 : Maximize2, run: toggleFullscreen },
     { label: 'Back to top', icon: ArrowUp, run: () => { setMenu(null); window.scrollTo({ top: 0, behavior: 'smooth' }); } },

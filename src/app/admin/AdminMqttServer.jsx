@@ -163,7 +163,7 @@ export default function AdminMqttServer({ accessToken = "", adminEmail = "" }) {
           <p className="mt-1 max-w-2xl text-xs leading-5 text-text-muted">One laptop holds the database lease at a time. The current owner can stop its own server; another admin needs the owner’s approval to stop it.</p>
         </div>
         <div className="flex flex-wrap gap-2 self-start sm:self-auto">
-          <a href={LOGS_SITE_URL} target="_blank" rel="noreferrer" className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-accent/40 bg-accent/10 px-3 text-xs font-black text-accent hover:bg-accent/15">
+          <a href={LOGS_SITE_URL} className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-accent/40 bg-accent/10 px-3 text-xs font-black text-accent hover:bg-accent/15">
             <ExternalLink size={14} /> Server logs
           </a>
           <button type="button" onClick={() => { void loadState(); void loadSchedules(); }} disabled={refreshing} className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-border bg-card px-3 text-xs font-black text-text hover:border-accent/60 disabled:opacity-50">
@@ -202,7 +202,7 @@ export default function AdminMqttServer({ accessToken = "", adminEmail = "" }) {
                 <div><dt className="text-[10px] font-black uppercase tracking-wider text-text-muted">Selected startup laptop</dt><dd className="mt-1 text-sm font-bold text-text">{state?.owner_name || state?.requested_owner || "First online laptop"}</dd></div>
               </dl>
 
-              {snapshot?.backendUrl && <a className="mt-4 inline-flex items-center gap-1.5 break-all text-xs font-bold text-accent underline underline-offset-4" href={`${snapshot.backendUrl.replace(/\/+$/, "")}/api/status`} target="_blank" rel="noreferrer"><ExternalLink size={13} /> Current MQTT backend</a>}
+              {snapshot?.backendUrl && <a className="mt-4 inline-flex items-center gap-1.5 break-all text-xs font-bold text-accent underline underline-offset-4" href={`${snapshot.backendUrl.replace(/\/+$/, "")}/api/status`}><ExternalLink size={13} /> Current MQTT backend</a>}
 
               <div className="mt-5 border-t border-border pt-4">
                 <div className="mb-2 flex items-center gap-2 text-xs font-black text-text"><Server size={14} className="text-accent" /> Docker services</div>

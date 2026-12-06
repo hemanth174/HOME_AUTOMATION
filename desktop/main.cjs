@@ -1,6 +1,8 @@
 const {
   app,
   BrowserWindow,
+  clipboard,
+  desktopCapturer,
   dialog,
   ipcMain,
   Menu,
@@ -163,6 +165,18 @@ ipcMain.handle('vikatech-meeting-notification', (event, payload = {}) => {
   });
   notification.show();
   return true;
+});
+
+ipcMain.handle('vikatech-copy-to-clipboard', (event, value) => {
+  const window = senderMainWindow(event);
+  const senderUrl = event.senderFrame?.url || event.sender.getURL();
+  if (!window || !isPrimaryAppUrl(senderUrl)) return false;
+  try {
+    clipboard.writeText(String(value ?? '').slice(0, 100_000));
+    return true;
+  } catch {
+    return false;
+  }
 });
 
 function isOAuthNavigation(value) {
@@ -1125,8 +1139,64 @@ function createWindow() {
   const appSession = mainWindow.webContents.session;
   appSession.setPermissionRequestHandler((webContents, permission, callback, details) => {
     const requestingUrl = details?.requestingUrl || webContents.getURL();
-    const allowedPermission = ['notifications', 'media', 'geolocation'].includes(permission);
-    callback(allowedPermission && (isPrimaryAppUrl(requestingUrl) || isAllowedUrl(requestingUrl)));
+    const isDisplayCapture = permission === 'display-capture';
+    const allowedPermission = ['notifications', 'media', 'geolocation', 'display-capture'].includes(permission);
+    const allowedOrigin = isDisplayCapture
+      ? isPrimaryAppUrl(requestingUrl)
+      : isPrimaryAppUrl(requestingUrl) || isAllowedUrl(requestingUrl);
+    callback(allowedPermission && allowedOrigin);
+  });
+  appSession.setPermissionCheckHandler((_webContents, permission, requestingOrigin) => {
+    if (permission === 'display-capture') return isPrimaryAppUrl(requestingOrigin);
+    return ['notifications', 'media', 'geolocation'].includes(permission) && isAllowedUrl(requestingOrigin);
+  });
+  appSession.setDisplayMediaRequestHandler(async (request, callback) => {
+    if (
+      !mainWindow || mainWindow.isDestroyed() ||
+      !isPrimaryAppUrl(request.securityOrigin) ||
+      !request.videoRequested ||
+      !request.userGesture
+    ) {
+      callback(null);
+      return;
+    }
+
+    try {
+      const sources = await desktopCapturer.getSources({
+        types: ['screen', 'window'],
+        thumbnailSize: { width: 240, height: 135 },
+        fetchWindowIcons: true,
+      });
+      if (!sources.length || !mainWindow || mainWindow.isDestroyed()) {
+        callback(null);
+        return;
+      }
+
+      const labels = sources.map((source, index) => {
+        const kind = source.id.startsWith('screen:') ? 'Screen' : 'Window';
+        const name = (source.name || kind).replace(/[\r\n]+/g, ' ').slice(0, 100);
+        return `${index + 1}. ${kind}: ${name}`;
+      });
+      const cancelIndex = labels.length;
+      const { response } = await dialog.showMessageBox(mainWindow, {
+        type: 'question',
+        title: 'Choose what to share',
+        message: 'Choose a screen or window to share with your meeting participants.',
+        detail: 'Screen capture starts only after you choose a source. You can stop presenting from the meeting toolbar.',
+        buttons: [...labels, 'Cancel'],
+        defaultId: 0,
+        cancelId: cancelIndex,
+        noLink: true,
+      });
+      if (response < 0 || response >= sources.length || mainWindow.isDestroyed()) {
+        callback(null);
+        return;
+      }
+
+      callback({ video: sources[response] });
+    } catch {
+      callback(null);
+    }
   });
 
   mainWindow.webContents.on('will-navigate', handleNavigation);
@@ -1140,13 +1210,11 @@ function createWindow() {
   mainWindow.on('unmaximize', sendWindowState);
 
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    if (url === 'about:blank') {
-      return { action: 'allow' };
-    }
+    if (url === 'about:blank') return { action: 'deny' };
     if (isOAuthNavigation(url)) {
       openAuthWindow(url);
     } else if (isAllowedUrl(url)) {
-      return { action: 'allow' };
+      mainWindow.loadURL(url).catch(() => {});
     } else if (!IS_KIOSK) {
       shell.openExternal(url).catch(() => {});
     }

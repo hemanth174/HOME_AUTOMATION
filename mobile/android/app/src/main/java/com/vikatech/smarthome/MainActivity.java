@@ -2,6 +2,9 @@ package com.vikatech.smarthome;
 
 import android.content.Intent;
 import android.Manifest;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.app.Activity;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
@@ -11,6 +14,12 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.webkit.JavascriptInterface;
+import java.lang.ref.WeakReference;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import org.json.JSONObject;
 
 import androidx.core.content.ContextCompat;
 import androidx.core.view.WindowCompat;
@@ -21,10 +30,15 @@ import com.getcapacitor.BridgeActivity;
 public class MainActivity extends BridgeActivity {
     private static final String MEETING_CHANNEL_ID = "vikatech_meeting_calls";
     private static final int NOTIFICATION_PERMISSION_REQUEST = 8412;
+    private static final int SCREEN_CAPTURE_REQUEST = 8413;
+    static final String SCREEN_CAPTURE_RESULT_CODE = "screen_capture_result_code";
+    static final String SCREEN_CAPTURE_RESULT_DATA = "screen_capture_result_data";
+    private static WeakReference<MainActivity> activeActivity = new WeakReference<>(null);
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        activeActivity = new WeakReference<>(this);
         if (bridge != null && bridge.getWebView() != null) {
             bridge.getWebView().addJavascriptInterface(new VikaTechNativeBridge(), "VikaTechNative");
         }
@@ -36,6 +50,48 @@ public class MainActivity extends BridgeActivity {
     public void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != SCREEN_CAPTURE_REQUEST) return;
+        if (resultCode != Activity.RESULT_OK || data == null) {
+            dispatchScreenCaptureError("Screen sharing permission was cancelled.");
+            return;
+        }
+
+        Intent captureService = new Intent(this, ScreenCaptureService.class);
+        captureService.putExtra(SCREEN_CAPTURE_RESULT_CODE, resultCode);
+        captureService.putExtra(SCREEN_CAPTURE_RESULT_DATA, data);
+        ContextCompat.startForegroundService(this, captureService);
+    }
+
+    static void dispatchScreenCaptureFrame(String dataUrl) {
+        dispatchScreenCaptureEvent("vika-native-screen-frame", JSONObject.quote(dataUrl));
+    }
+
+    static void dispatchScreenCaptureError(String message) {
+        dispatchScreenCaptureEvent("vika-native-screen-error", JSONObject.quote(message == null ? "Screen sharing failed." : message));
+    }
+
+    static void dispatchScreenCaptureEnded() {
+        dispatchScreenCaptureEvent("vika-native-screen-ended", "null");
+    }
+
+    private static void dispatchScreenCaptureEvent(String eventName, String detailJson) {
+        MainActivity activity = activeActivity.get();
+        if (activity == null || activity.bridge == null || activity.bridge.getWebView() == null) return;
+        String script = "window.dispatchEvent(new CustomEvent(" + JSONObject.quote(eventName)
+                + ",{detail:" + detailJson + "}));";
+        activity.bridge.getWebView().post(() -> activity.bridge.getWebView().evaluateJavascript(script, null));
+    }
+
+    @Override
+    protected void onDestroy() {
+        stopService(new Intent(this, ScreenCaptureService.class));
+        if (activeActivity.get() == this) activeActivity = new WeakReference<>(null);
+        super.onDestroy();
     }
 
     @Override
@@ -113,6 +169,49 @@ public class MainActivity extends BridgeActivity {
                         NOTIFICATION_PERMISSION_REQUEST
                 );
             });
+        }
+
+        @JavascriptInterface
+        public void startScreenCapture() {
+            runOnUiThread(() -> {
+                try {
+                    android.media.projection.MediaProjectionManager manager =
+                            (android.media.projection.MediaProjectionManager) getSystemService(MEDIA_PROJECTION_SERVICE);
+                    if (manager == null) {
+                        dispatchScreenCaptureError("Android screen sharing is unavailable on this device.");
+                        return;
+                    }
+                    startActivityForResult(manager.createScreenCaptureIntent(), SCREEN_CAPTURE_REQUEST);
+                } catch (Exception failure) {
+                    dispatchScreenCaptureError(failure.getMessage() == null ? "Could not open Android screen sharing." : failure.getMessage());
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void stopScreenCapture() {
+            runOnUiThread(() -> stopService(new Intent(MainActivity.this, ScreenCaptureService.class)));
+        }
+
+        @JavascriptInterface
+        public boolean copyToClipboard(String text) {
+            if (text == null || text.length() > 100_000) return false;
+            FutureTask<Boolean> copyTask = new FutureTask<>(() -> {
+                ClipboardManager clipboard = getSystemService(ClipboardManager.class);
+                if (clipboard == null) return false;
+                clipboard.setPrimaryClip(ClipData.newPlainText("VikaTech", text));
+                return true;
+            });
+            runOnUiThread(copyTask);
+            try {
+                return copyTask.get(2, TimeUnit.SECONDS);
+            } catch (InterruptedException failure) {
+                Thread.currentThread().interrupt();
+                return false;
+            } catch (ExecutionException | TimeoutException failure) {
+                copyTask.cancel(false);
+                return false;
+            }
         }
 
         @JavascriptInterface

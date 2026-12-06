@@ -17,6 +17,7 @@ import SoftwareSubscriptionSection from "./SoftwareSubscriptionSection";
 import LandingCta from "./LandingCta";
 import LandingFooter from "./LandingFooter";
 import LandingDownloadCenter from "./LandingDownloadCenter";
+import { copyTextToClipboard } from "@/lib/clipboard";
 
 const NAV_ITEMS = [
   { id: "home", label: "Home", target: "top" },
@@ -136,14 +137,22 @@ export default function LandingPage() {
           url: typeof window !== "undefined" ? window.location.origin : "",
         });
       } catch (err) {
-        console.warn("Share cancelled or failed:", err);
+        if (err?.name === "AbortError") return;
+        try {
+          await copyTextToClipboard(window.location.origin);
+          alert("Link copied to clipboard!");
+        } catch (copyError) {
+          console.error("Failed to share or copy link:", copyError);
+          alert("Could not copy the link. Please copy it from the address bar.");
+        }
       }
-    } else if (typeof navigator !== "undefined" && navigator.clipboard) {
+    } else if (typeof window !== "undefined") {
       try {
-        await navigator.clipboard.writeText(window.location.origin);
+        await copyTextToClipboard(window.location.origin);
         alert("Link copied to clipboard!");
       } catch (err) {
         console.error("Failed to copy link:", err);
+        alert("Could not copy the link. Please copy it from the address bar.");
       }
     }
   };

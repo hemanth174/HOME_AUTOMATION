@@ -19,6 +19,7 @@ import {
   X,
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
+import { copyTextToClipboard } from '@/lib/clipboard';
 import { createMeetingUrl, meetingEventsTopic, meetingInviteTopic } from '@/lib/adminMeetings';
 
 const RING_TIMEOUT_MS = 45_000;
@@ -183,24 +184,8 @@ export default function AdminMeetings({ accessToken, currentUser, isMainAdmin, a
     return () => { void supabase.removeChannel(channel); };
   }, [activeMeeting?.id, activeMeeting?.isHost, currentUser.id, onNotice, people]);
 
-  const openMeetingWindow = (url) => {
-    const popup = window.open('about:blank', '_blank');
-    if (!popup) return null;
-    try {
-      popup.opener = null;
-      popup.document.title = 'Opening VikaTech meeting';
-      popup.document.body.innerHTML = '<main style="font:16px system-ui;padding:32px;color:#26313d">Opening VikaTech meeting…</main>';
-    } catch {}
-    return popup;
-  };
-
-  const finishOpenWindow = (popup, url) => {
-    if (popup && !popup.closed) popup.location.replace(url);
-    else window.location.assign(url);
-  };
-
-  const startMeeting = async (popup = null) => {
-    if (busyAction) { popup?.close(); return; }
+  const startMeeting = async () => {
+    if (busyAction) return;
     setBusyAction('start');
     setMeetingError('');
     try {
@@ -213,10 +198,9 @@ export default function AdminMeetings({ accessToken, currentUser, isMainAdmin, a
       onMeetingChange(meeting);
       setMeetings((current) => [result.meeting, ...current.filter((item) => item.id !== result.meeting.id)]);
       setView('new');
-      finishOpenWindow(popup, meeting.url);
-      onNotice?.('Meeting opened in a new page. You can call teammates from this tab.');
+      onNotice?.('Opening the meeting in this tab.');
+      window.location.assign(meeting.url);
     } catch (error) {
-      popup?.close();
       setMeetingError(error.message || 'Could not start the meeting');
     } finally {
       setBusyAction('');
@@ -226,7 +210,7 @@ export default function AdminMeetings({ accessToken, currentUser, isMainAdmin, a
   const submitStartMeeting = (event) => {
     event.preventDefault();
     if (busyAction) return;
-    void startMeeting(openMeetingWindow());
+    void startMeeting();
   };
 
   const toggleScheduleInvitee = (email) => {
@@ -335,7 +319,7 @@ export default function AdminMeetings({ accessToken, currentUser, isMainAdmin, a
 
   const copyMeetingLink = async (meeting) => {
     try {
-      await navigator.clipboard.writeText(createMeetingUrl(meeting));
+      await copyTextToClipboard(createMeetingUrl(meeting));
       setCopied(meeting.id);
       window.setTimeout(() => setCopied(false), 1800);
       onNotice?.('Meeting link copied.');
@@ -346,7 +330,6 @@ export default function AdminMeetings({ accessToken, currentUser, isMainAdmin, a
 
   const startScheduledMeeting = async (row) => {
     if (busyAction) return;
-    const popup = openMeetingWindow();
     setBusyAction(`start-${row.id}`);
     setMeetingError('');
     try {
@@ -358,9 +341,9 @@ export default function AdminMeetings({ accessToken, currentUser, isMainAdmin, a
       const meeting = mapMeeting(result.meeting, currentUser, isMainAdmin);
       setMeetings((current) => [result.meeting, ...current.filter((item) => item.id !== result.meeting.id)]);
       if (meeting.canManage) onMeetingChange(meeting);
-      finishOpenWindow(popup, meeting.url);
+      onNotice?.('Opening the meeting in this tab.');
+      window.location.assign(meeting.url);
     } catch (error) {
-      popup?.close();
       setMeetingError(error.message || 'Could not open this meeting');
     } finally {
       setBusyAction('');
@@ -406,7 +389,7 @@ export default function AdminMeetings({ accessToken, currentUser, isMainAdmin, a
   return (
     <section className="space-y-5" aria-labelledby="admin-meetings-title">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div><p className="text-[10px] font-black uppercase tracking-[.2em] text-accent">VikaTech project</p><h2 id="admin-meetings-title" className="mt-1 flex items-center gap-2 text-xl font-black sm:text-2xl"><Video size={23} className="text-accent" /> Meetings</h2><p className="mt-1 max-w-2xl text-xs leading-5 text-text-muted">Start a room in a separate page, call teammates, and keep your schedule and history here.</p></div>
+        <div><p className="text-[10px] font-black uppercase tracking-[.2em] text-accent">VikaTech project</p><h2 id="admin-meetings-title" className="mt-1 flex items-center gap-2 text-xl font-black sm:text-2xl"><Video size={23} className="text-accent" /> Meetings</h2><p className="mt-1 max-w-2xl text-xs leading-5 text-text-muted">Start a room in this tab, call teammates, and keep your schedule and history here.</p></div>
         <button type="button" onClick={() => { void loadTeam(); void loadMeetings(); }} disabled={loadingPeople || loadingMeetings} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-border bg-card px-3 text-xs font-bold text-text disabled:opacity-50"><RefreshCw size={14} className={loadingPeople || loadingMeetings ? 'animate-spin' : ''} /> Refresh</button>
       </div>
 
@@ -418,8 +401,8 @@ export default function AdminMeetings({ accessToken, currentUser, isMainAdmin, a
 
       {activeStillLive && <article className="rounded-3xl border border-emerald-500/25 bg-card shadow-sm">
         <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border bg-emerald-500/[.06] p-4 sm:p-5">
-          <div className="min-w-0"><p className="flex items-center gap-2 text-[10px] font-black uppercase tracking-[.18em] text-emerald-700 dark:text-emerald-300"><span className="h-2 w-2 animate-pulse rounded-full bg-emerald-500" /> Active meeting</p><h3 className="mt-1 truncate text-base font-black text-text">{activeMeeting.title}</h3><p className="mt-1 text-[11px] text-text-muted">The video room is open in a separate page.</p></div>
-          <div className="flex gap-2"><button type="button" onClick={() => void copyMeetingLink(activeMeeting)} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-border bg-card px-3 text-xs font-black text-text"><Copy size={14} />{copied === activeMeeting.id ? 'Copied' : 'Copy link'}</button><a href={activeMeeting.url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-emerald-600 px-3 text-xs font-black text-white hover:bg-emerald-700"><ExternalLink size={14} /> Open room</a></div>
+          <div className="min-w-0"><p className="flex items-center gap-2 text-[10px] font-black uppercase tracking-[.18em] text-emerald-700 dark:text-emerald-300"><span className="h-2 w-2 animate-pulse rounded-full bg-emerald-500" /> Active meeting</p><h3 className="mt-1 truncate text-base font-black text-text">{activeMeeting.title}</h3><p className="mt-1 text-[11px] text-text-muted">The video room is open in this tab.</p></div>
+          <div className="flex gap-2"><button type="button" onClick={() => void copyMeetingLink(activeMeeting)} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-border bg-card px-3 text-xs font-black text-text"><Copy size={14} />{copied === activeMeeting.id ? 'Copied' : 'Copy link'}</button><a href={activeMeeting.url} className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-emerald-600 px-3 text-xs font-black text-white hover:bg-emerald-700"><ExternalLink size={14} /> Open room</a></div>
         </div>
         {activeMeeting.isHost && <div className="p-4 sm:p-5"><div className="flex flex-wrap items-start justify-between gap-3"><div><h4 className="text-sm font-black text-text">Call teammates</h4><p className="mt-1 text-[11px] leading-5 text-text-muted">Switch on a person to ring their VikaTech account. No answer resets the switch after 45 seconds.</p></div><span className="rounded-full border border-border bg-background px-2 py-1 text-[10px] font-black text-text-muted">{Object.keys(inviteStatuses).length}/{invitees.length}</span></div>
           {loadingPeople ? <p className="mt-4 inline-flex items-center gap-2 text-xs text-text-muted"><LoaderCircle size={14} className="animate-spin" /> Loading team</p> : invitees.length ? <div className="mt-3 grid gap-2 md:grid-cols-2">{invitees.map((person) => {
@@ -433,11 +416,11 @@ export default function AdminMeetings({ accessToken, currentUser, isMainAdmin, a
 
       {view === 'new' && <div className="grid gap-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(280px,.9fr)]">
         <form onSubmit={submitStartMeeting} className="rounded-3xl border border-border bg-card p-5 shadow-sm sm:p-7">
-          <div className="flex items-start gap-3"><span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-accent/25 bg-accent/10 text-accent"><Video size={20} /></span><div><h3 className="text-base font-black text-text sm:text-lg">Start a VikaTech meeting</h3><p className="mt-1 text-xs leading-5 text-text-muted">The video room opens in its own page. This admin tab stays available for call controls and history.</p></div></div>
+          <div className="flex items-start gap-3"><span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-accent/25 bg-accent/10 text-accent"><Video size={20} /></span><div><h3 className="text-base font-black text-text sm:text-lg">Start a VikaTech meeting</h3><p className="mt-1 text-xs leading-5 text-text-muted">The video room opens in this tab. Your meeting schedule and history are saved.</p></div></div>
           <div className="mt-6"><label htmlFor="vika-meeting-title" className="mb-1.5 block text-[10px] font-black uppercase tracking-wider text-text-muted">Meeting title</label><input id="vika-meeting-title" maxLength={120} value={title} onChange={(event) => setTitle(event.target.value)} className="min-h-11 w-full rounded-xl border border-border bg-background px-3 text-sm font-bold text-text outline-none transition focus:border-accent" placeholder="VikaTech project meeting" /></div>
-          <button type="submit" disabled={Boolean(busyAction)} className="mt-4 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-accent px-4 text-xs font-black text-[var(--btn-text)] shadow-sm transition hover:brightness-105 disabled:opacity-60">{busyAction === 'start' ? <LoaderCircle size={15} className="animate-spin" /> : <Plus size={15} />} {busyAction === 'start' ? 'Creating room…' : 'Start and open meeting page'}</button>
+          <button type="submit" disabled={Boolean(busyAction)} className="mt-4 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-accent px-4 text-xs font-black text-[var(--btn-text)] shadow-sm transition hover:brightness-105 disabled:opacity-60">{busyAction === 'start' ? <LoaderCircle size={15} className="animate-spin" /> : <Plus size={15} />} {busyAction === 'start' ? 'Creating room…' : 'Start meeting in this tab'}</button>
         </form>
-        <aside className="rounded-3xl border border-border bg-card-alt p-5 sm:p-6"><p className="text-[10px] font-black uppercase tracking-[.2em] text-text-muted">Call setup</p><ol className="mt-4 space-y-4">{[['Start a room', 'A short meeting link opens in a separate browser page.'], ['Call teammates', 'Use the switches above to ring your active admin team.'], ['Join together', 'Everyone can turn on their mic and camera in the meeting page.']].map(([heading, detail], index) => <li key={heading} className="flex gap-3"><span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-accent/25 bg-accent/10 text-[11px] font-black text-accent">{index + 1}</span><div><p className="text-xs font-black text-text">{heading}</p><p className="mt-1 text-[11px] leading-5 text-text-muted">{detail}</p></div></li>)}</ol><div className="mt-5 rounded-2xl border border-amber-500/25 bg-amber-500/[.06] p-3.5"><p className="flex items-center gap-2 text-xs font-black text-text"><ShieldCheck size={15} className="text-amber-600 dark:text-amber-300" /> Network note</p><p className="mt-1 text-[11px] leading-5 text-text-muted">Video uses peer-to-peer WebRTC. TURN improves restrictive networks; very large rooms need a media server.</p></div></aside>
+        <aside className="rounded-3xl border border-border bg-card-alt p-5 sm:p-6"><p className="text-[10px] font-black uppercase tracking-[.2em] text-text-muted">Call setup</p><ol className="mt-4 space-y-4">{[['Start a room', 'The meeting opens in this same tab.'], ['Call teammates', 'Use the switches above to ring your active admin team.'], ['Join together', 'Everyone can turn on their mic and camera in the meeting page.']].map(([heading, detail], index) => <li key={heading} className="flex gap-3"><span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-accent/25 bg-accent/10 text-[11px] font-black text-accent">{index + 1}</span><div><p className="text-xs font-black text-text">{heading}</p><p className="mt-1 text-[11px] leading-5 text-text-muted">{detail}</p></div></li>)}</ol><div className="mt-5 rounded-2xl border border-amber-500/25 bg-amber-500/[.06] p-3.5"><p className="flex items-center gap-2 text-xs font-black text-text"><ShieldCheck size={15} className="text-amber-600 dark:text-amber-300" /> Network note</p><p className="mt-1 text-[11px] leading-5 text-text-muted">Video uses peer-to-peer WebRTC. TURN improves restrictive networks; very large rooms need a media server.</p></div></aside>
       </div>}
 
       {view === 'schedule' && <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(280px,.9fr)]">
@@ -449,14 +432,14 @@ export default function AdminMeetings({ accessToken, currentUser, isMainAdmin, a
           {loadingPeople ? <p className="mt-3 inline-flex items-center gap-2 text-xs text-text-muted"><LoaderCircle size={14} className="animate-spin" /> Loading team</p> : <div className="mt-3 grid gap-2 sm:grid-cols-2">{invitees.map((person) => renderInviteSwitch(person, scheduleInviteEmails.has(person.email), () => toggleScheduleInvitee(person.email)))}</div>}
           <button type="submit" disabled={Boolean(busyAction) || loadingPeople} className="mt-5 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-accent px-4 text-xs font-black text-[var(--btn-text)] disabled:opacity-60">{busyAction === 'schedule' ? <LoaderCircle size={15} className="animate-spin" /> : <CalendarDays size={15} />} {busyAction === 'schedule' ? 'Scheduling…' : 'Schedule meeting'}</button>
         </form>
-        <aside className="rounded-3xl border border-border bg-card p-5 sm:p-6"><div className="flex items-center justify-between"><div><h3 className="text-sm font-black text-text">Upcoming meetings</h3><p className="mt-1 text-[11px] text-text-muted">Scheduled calls you can start in a separate page.</p></div><Clock3 size={18} className="text-accent" /></div>
+        <aside className="rounded-3xl border border-border bg-card p-5 sm:p-6"><div className="flex items-center justify-between"><div><h3 className="text-sm font-black text-text">Upcoming meetings</h3><p className="mt-1 text-[11px] text-text-muted">Scheduled calls you can start in this tab.</p></div><Clock3 size={18} className="text-accent" /></div>
           {loadingMeetings ? <p className="mt-4 text-xs text-text-muted">Loading schedule…</p> : scheduledMeetings.length ? <div className="mt-4 space-y-2">{scheduledMeetings.slice(0, 8).map((meeting) => <div key={meeting.id} className="rounded-xl border border-border bg-background p-3"><p className="truncate text-xs font-black text-text">{meeting.title}</p><p className="mt-1 text-[10px] text-text-muted">{formatMeetingTime(meeting.scheduled_at)}</p>{canManageRow(meeting) && <><button type="button" disabled={Boolean(busyAction)} onClick={() => void startScheduledMeeting(meeting)} className="mt-2 inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-accent/25 px-2.5 text-[10px] font-black text-accent disabled:opacity-50">{busyAction === `start-${meeting.id}` ? <LoaderCircle size={12} className="animate-spin" /> : <ExternalLink size={12} />} Start meeting</button><button type="button" disabled={Boolean(busyAction)} onClick={() => void cancelScheduledMeeting(meeting)} className="mt-2 inline-flex min-h-8 items-center gap-1 rounded-lg border border-red-500/25 px-2.5 text-[10px] font-black text-red-700 disabled:opacity-50 dark:text-red-300"><X size={12} /> Cancel</button></>}</div>)}</div> : <p className="mt-4 rounded-xl border border-border bg-background p-3 text-xs text-text-muted">No upcoming meetings scheduled.</p>}
         </aside>
       </div>}
 
       {view === 'history' && <section className="rounded-3xl border border-border bg-card p-4 shadow-sm sm:p-6"><div className="flex items-center justify-between gap-3"><div><h3 className="text-base font-black text-text">Meeting history</h3><p className="mt-1 text-xs text-text-muted">Scheduled, live, and completed VikaTech meetings.</p></div><span className="rounded-full border border-border bg-background px-2.5 py-1 text-[10px] font-black text-text-muted">{meetings.length}</span></div>
         {loadingMeetings ? <p className="mt-5 inline-flex items-center gap-2 text-xs text-text-muted"><LoaderCircle size={14} className="animate-spin" /> Loading meeting history</p> : meetings.length ? <div className="mt-4 divide-y divide-border">{meetings.map((meeting) => <article key={meeting.id} className="flex flex-wrap items-center justify-between gap-3 py-3"><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><h4 className="max-w-full truncate text-xs font-black text-text">{meeting.title}</h4><span className={`rounded-full border px-2 py-0.5 text-[9px] font-black ${meeting.status === 'live' ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300' : meeting.status === 'scheduled' ? 'border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-300' : 'border-border bg-background text-text-muted'}`}>{statusLabel(meeting.status)}</span></div><p className="mt-1 text-[10px] text-text-muted">{meeting.status === 'scheduled' ? formatMeetingTime(meeting.scheduled_at) : formatMeetingTime(meeting.started_at || meeting.created_at)} · Hosted by {meeting.host_name || meeting.host_email}</p></div>
-          <div className="flex shrink-0 gap-2">{meeting.status === 'scheduled' && canManageRow(meeting) && <button type="button" disabled={Boolean(busyAction)} onClick={() => void startScheduledMeeting(meeting)} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-accent px-2.5 text-[10px] font-black text-[var(--btn-text)] disabled:opacity-50">{busyAction === `start-${meeting.id}` ? <LoaderCircle size={12} className="animate-spin" /> : <ExternalLink size={12} />} Start</button>}{meeting.status === 'live' && <a href={createMeetingUrl(meeting)} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-accent/25 px-2.5 text-[10px] font-black text-accent"><ExternalLink size={12} /> Open</a>}<button type="button" onClick={() => void copyMeetingLink(meeting)} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-border px-2.5 text-[10px] font-black text-text-muted"><Copy size={12} />{copied === meeting.id ? 'Copied' : 'Link'}</button></div>
+          <div className="flex shrink-0 gap-2">{meeting.status === 'scheduled' && canManageRow(meeting) && <button type="button" disabled={Boolean(busyAction)} onClick={() => void startScheduledMeeting(meeting)} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-accent px-2.5 text-[10px] font-black text-[var(--btn-text)] disabled:opacity-50">{busyAction === `start-${meeting.id}` ? <LoaderCircle size={12} className="animate-spin" /> : <ExternalLink size={12} />} Start</button>}{meeting.status === 'live' && <a href={createMeetingUrl(meeting)} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-accent/25 px-2.5 text-[10px] font-black text-accent"><ExternalLink size={12} /> Open</a>}<button type="button" onClick={() => void copyMeetingLink(meeting)} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-border px-2.5 text-[10px] font-black text-text-muted"><Copy size={12} />{copied === meeting.id ? 'Copied' : 'Link'}</button></div>
         </article>)}</div> : <p className="mt-5 rounded-xl border border-border bg-background p-4 text-xs text-text-muted">No meeting history yet. Start or schedule your first project meeting.</p>}
       </section>}
     </section>

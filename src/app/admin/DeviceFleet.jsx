@@ -27,6 +27,7 @@ import {
   WifiOff,
 } from "lucide-react";
 import { showAdminToast } from '@/lib/adminToast';
+import { copyTextToClipboard } from '@/lib/clipboard';
 import AdminConfirmDrawer from "./AdminConfirmDrawer";
 import DeviceWifiDrawer from "./DeviceWifiDrawer";
 
@@ -43,11 +44,15 @@ function ago(value) {
 function CopyableIdentifier({ label, value }) {
   const [copied, setCopied] = useState(false);
 
-  const copy = () => {
+  const copy = async () => {
     if (!value) return;
-    navigator.clipboard?.writeText(value);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    try {
+      await copyTextToClipboard(value);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setCopied(false);
+    }
   };
 
   return (

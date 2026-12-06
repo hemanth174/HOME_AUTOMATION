@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, CalendarDays, LoaderCircle, Phone, Video } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
+import { copyTextToClipboard } from '@/lib/clipboard';
 import { createMeetingUrl } from '@/lib/adminMeetings';
 import VikaMeetingRoom from '@/app/admin/VikaMeetingRoom';
 
@@ -134,7 +135,7 @@ export default function MeetingPageClient({ meetingId }) {
 
   const copyLink = async () => {
     try {
-      await navigator.clipboard.writeText(window.location.href);
+      await copyTextToClipboard(window.location.href);
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1600);
       return true;
