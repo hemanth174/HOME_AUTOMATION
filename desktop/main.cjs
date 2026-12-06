@@ -1155,7 +1155,8 @@ function createWindow() {
       !mainWindow || mainWindow.isDestroyed() ||
       !isPrimaryAppUrl(request.securityOrigin) ||
       !request.videoRequested ||
-      !request.userGesture
+      !request.frame ||
+      !isPrimaryAppUrl(request.frame.url)
     ) {
       callback(null);
       return;
@@ -1194,7 +1195,8 @@ function createWindow() {
       }
 
       callback({ video: sources[response] });
-    } catch {
+    } catch (error) {
+      console.warn('[VikaTech] Desktop screen sharing failed:', error?.message || error);
       callback(null);
     }
   });
