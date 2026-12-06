@@ -189,7 +189,7 @@ export default function LandingPage() {
         />
       )}
       <CursorGlow />
-      <main className="pt-28 md:pt-20 overflow-x-clip">
+      <main className="pt-28 xl:pt-20 overflow-x-clip">
         <LandingHero handleScroll={handleScroll} />
         <LandingAudience router={router} handleScroll={handleScroll} />
         <LandingHardware />
