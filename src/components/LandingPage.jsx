@@ -1,224 +1,103 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useState, useRef, useEffect } from "react";
-import CursorGlow from "./CursorGlow";
-import LandingPageHeader from "./LandingPageHeader";
-import DashboardTools from "./DashboardTools";
-import LandingHero from "./LandingHero";
-import LandingAudience from "./LandingAudience";
-import LandingHardware from "./LandingHardware";
-import LandingHardwareStory from "./LandingHardwareStory";
-import LandingFeatureMap from "./LandingFeatureMap";
-import LandingDualPlane from "./LandingDualPlane";
-import LandingShowcase from "./LandingShowcase";
-import LandingAnalytics from "./LandingAnalytics";
-import LandingJourney from "./LandingJourney";
-import VoiceSubscriptionSection from "./VoiceSubscriptionSection";
-import SoftwareSubscriptionSection from "./SoftwareSubscriptionSection";
-import LandingCta from "./LandingCta";
-import LandingFooter from "./LandingFooter";
-import LandingDownloadCenter from "./LandingDownloadCenter";
-import { copyTextToClipboard } from "@/lib/clipboard";
+import dynamic from "next/dynamic";
+import { useEffect, useRef, useState } from "react";
+import { ArrowDown, ArrowRight, ArrowUpRight, Menu, Power, X } from "lucide-react";
 import "./landing-experience.css";
 
-const NAV_ITEMS = [
-  { id: "home", label: "Home", target: "top" },
-  { id: "commercial", label: "Commercial", target: "commercial" },
-  { id: "v4", label: "The V4", target: "v4" },
-  { id: "components", label: "Inside the system", target: "components" },
-  { id: "dual-plane", label: "Dual-Plane", target: "dual-plane" },
-  { id: "showcase3d", label: "3D Explorer", target: "showcase3d" },
-  { id: "analytics", label: "Analytics", target: "analytics" },
-  { id: "journey", label: "Our Journey", target: "journey" },
-  { id: "downloads", label: "Get the app", target: "downloads" },
+const ThreeModelViewer = dynamic(() => import("./ThreeModelViewer"), { ssr: false });
+
+const chapters = [
+  { label: "THE BOARD", title: "Purpose-built at the switchboard.", text: "The compact V4 PCB brings the relay outputs and switch inputs together where they are needed. Each board becomes its own node instead of depending on a bulky central hub." },
+  { label: "THE CONTROLLER", title: "An ESP32 in every node.", text: "The ESP32 connects the board to your home network and handles local control. Explore the real 3D module by dragging the model beside this story." },
+  { label: "THE SUPPLY", title: "Steady power for the electronics.", text: "A dedicated regulated 5V DC supply powers the low-voltage controller. Your physical switches are still part of the experience when connectivity changes." },
+];
+
+const links = [
+  { href: "#experience", label: "Experience" },
+  { href: "#hardware", label: "The hardware" },
+  { href: "#platform", label: "The platform" },
+  { href: "/faq", label: "FAQ" },
 ];
 
 export default function LandingPage() {
-  const router = useRouter();
-  const [activeTab3D, setActiveTab3D] = useState("pcb");
-  const videoRef = useRef(null);
-  const cartRef = useRef(null);
-  const [cartCount, setCartCount] = useState(0);
-  const [cartPop, setCartPop] = useState(false);
-  const [cartShake, setCartShake] = useState(false);
-  const [flyItem, setFlyItem] = useState(null);
-  const [activeNav, setActiveNav] = useState("home");
-  const [showStorageNotice, setShowStorageNotice] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [activeChapter, setActiveChapter] = useState(0);
+  const [hardwareVisible, setHardwareVisible] = useState(false);
+  const [demoOn, setDemoOn] = useState(true);
+  const hardwareRef = useRef(null);
 
   useEffect(() => {
-    try { setShowStorageNotice(localStorage.getItem("vikatech_storage_notice_v1") !== "seen"); } catch {
-      setShowStorageNotice(true);
-    }
-  }, []);
-
-  const dismissStorageNotice = () => {
-    try { localStorage.setItem("vikatech_storage_notice_v1", "seen"); } catch {}
-    setShowStorageNotice(false);
-  };
-
-  const handleAddToCart = (e, navigateTo) => {
-    const rect = cartRef.current?.getBoundingClientRect();
-    const toX = rect
-      ? rect.left + rect.width / 2
-      : typeof window !== "undefined"
-        ? window.innerWidth - 48
-        : 0;
-    const toY = rect ? rect.top + rect.height / 2 : 48;
-    setFlyItem({
-      id: Date.now(),
-      fromX: e.clientX,
-      fromY: e.clientY,
-      toX,
-      toY,
-    });
-    setCartCount((c) => c + 1);
-    setCartPop(false);
-    setCartShake(false);
-    requestAnimationFrame(() => {
-      setCartPop(true);
-      setCartShake(true);
-    });
-    setTimeout(() => setFlyItem(null), 750);
-    setTimeout(() => router.push(navigateTo), 700);
-  };
-
-  useEffect(() => {
-    if (videoRef.current) videoRef.current.playbackRate = 1.0;
-  }, []);
-
-  const handleScroll = (id) => {
-    setActiveNav(id === "top" ? "home" : id);
-    if (id === "top") {
-      window.scrollTo({ top: 0, behavior: "smooth" });
-      return;
-    }
-    document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
-  };
-
-  useEffect(() => {
-    const sectionIds = [
-      "commercial",
-      "v4",
-      "components",
-      "dual-plane",
-      "showcase3d",
-      "analytics",
-      "journey",
-      "downloads",
-    ];
-    const onScrollTop = () => {
-      if (window.scrollY < 150)
-        setActiveNav((prev) => (prev === "home" ? prev : "home"));
-    };
-    onScrollTop();
-    window.addEventListener("scroll", onScrollTop, { passive: true });
-    const observer = new IntersectionObserver(
-      (entries) =>
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) setActiveNav(entry.target.id);
-        }),
-      { rootMargin: "-40% 0px -55% 0px", threshold: 0 },
-    );
-    sectionIds.forEach((id) => {
-      const el = document.getElementById(id);
-      if (el) observer.observe(el);
-    });
-    return () => {
-      window.removeEventListener("scroll", onScrollTop);
-      observer.disconnect();
-    };
-  }, []);
-
-  const navLinkClass = (id) =>
-    `relative pb-1 cursor-pointer transition-colors after:absolute after:left-0 after:bottom-0 after:h-[2px] after:bg-lp-primary-container after:transition-all after:duration-300 ${activeNav === id ? "text-lp-primary font-bold after:w-full" : "text-lp-secondary hover:text-lp-primary after:w-0 hover:after:w-full"}`;
-
-  const handleShare = async () => {
-    if (typeof navigator !== "undefined" && navigator.share) {
-      try {
-        await navigator.share({
-          title: "Electric Warriors - Smart Home Automation",
-          text: "Check out Electric Warriors premium smart home automation switchboards and controllers!",
-          url: typeof window !== "undefined" ? window.location.origin : "",
-        });
-      } catch (err) {
-        if (err?.name === "AbortError") return;
-        try {
-          await copyTextToClipboard(window.location.origin);
-          alert("Link copied to clipboard!");
-        } catch (copyError) {
-          console.error("Failed to share or copy link:", copyError);
-          alert("Could not copy the link. Please copy it from the address bar.");
-        }
+    const section = hardwareRef.current;
+    if (!section || typeof IntersectionObserver === "undefined") return;
+    const reveal = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) {
+        setHardwareVisible(true);
+        reveal.disconnect();
       }
-    } else if (typeof window !== "undefined") {
-      try {
-        await copyTextToClipboard(window.location.origin);
-        alert("Link copied to clipboard!");
-      } catch (err) {
-        console.error("Failed to copy link:", err);
-        alert("Could not copy the link. Please copy it from the address bar.");
-      }
-    }
-  };
+    }, { rootMargin: "250px" });
+    reveal.observe(section);
+    const steps = section.querySelectorAll("[data-chapter]");
+    const stepObserver = new IntersectionObserver((entries) => {
+      const visible = entries.filter((entry) => entry.isIntersecting).sort((a, b) => b.intersectionRatio - a.intersectionRatio);
+      if (visible[0]) setActiveChapter(Number(visible[0].target.dataset.chapter));
+    }, { rootMargin: "-22% 0px -38% 0px", threshold: [0, .25, .5] });
+    steps.forEach((step) => stepObserver.observe(step));
+    return () => { reveal.disconnect(); stepObserver.disconnect(); };
+  }, []);
 
   return (
-    <div className="vikatech-landing bg-lp-bg text-lp-on-surface font-body-md selection:bg-lp-primary-container selection:text-lp-on-primary-container min-h-screen">
-      <LandingPageHeader
-        activeNav={activeNav}
-        activeNavClass={navLinkClass}
-        cartCount={cartCount}
-        cartPop={cartPop}
-        cartRef={cartRef}
-        cartShake={cartShake}
-        handleScroll={handleScroll}
-        navItems={NAV_ITEMS}
-        router={router}
-      />
-      <DashboardTools contextOnly />
-      {flyItem && (
-        <span
-          key={flyItem.id}
-          className="lp-fly-item"
-          style={{
-            "--fx": `${flyItem.fromX}px`,
-            "--fy": `${flyItem.fromY}px`,
-            "--tx": `${flyItem.toX - flyItem.fromX}px`,
-            "--ty": `${flyItem.toY - flyItem.fromY}px`,
-          }}
-        />
-      )}
-      <CursorGlow />
-      <main className="pt-28 xl:pt-20 overflow-x-clip">
-        <LandingHero handleScroll={handleScroll} />
-        <LandingAudience router={router} handleScroll={handleScroll} />
-        <LandingHardware />
-        <LandingHardwareStory handleScroll={handleScroll} />
-        <LandingDualPlane />
-        <LandingShowcase
-          activeTab3D={activeTab3D}
-          setActiveTab3D={setActiveTab3D}
-        />
-        <LandingAnalytics videoRef={videoRef} />
-        <LandingFeatureMap router={router} />
-        <LandingJourney />
-        <SoftwareSubscriptionSection />
-        <VoiceSubscriptionSection />
-        <LandingCta handleAddToCart={handleAddToCart} router={router} />
-        <LandingDownloadCenter />
+    <div className="vt-landing">
+      <header className="vt-header">
+        <a className="vt-brand" href="#top" aria-label="VikaTech home"><img src="/vikatech_logo.png" alt="VikaTech" /></a>
+        <nav className={`vt-nav ${menuOpen ? "is-open" : ""}`} aria-label="Main navigation">
+          {links.map((link) => <a key={link.href} href={link.href} onClick={() => setMenuOpen(false)}>{link.label}</a>)}
+          <a className="vt-mobile-contact" href="/contact-sales" onClick={() => setMenuOpen(false)}>Talk to us <ArrowUpRight size={16} aria-hidden="true" /></a>
+        </nav>
+        <div className="vt-header-actions"><a className="vt-signin" href="/login">Sign in</a><a className="vt-header-cta" href="/contact-sales">Get in touch <ArrowUpRight size={16} aria-hidden="true" /></a></div>
+        <button className="vt-menu-button" type="button" aria-label={menuOpen ? "Close menu" : "Open menu"} aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>{menuOpen ? <X size={23} /> : <Menu size={23} />}</button>
+      </header>
+
+      <main id="top">
+        <section className="vt-hero" aria-labelledby="vt-hero-title">
+          <div className="vt-hero-photo" role="img" aria-label="Warmly lit modern home at dusk" />
+          <div className="vt-hero-content">
+            <span className="vt-kicker">VIKATECH / SMART HOME SYSTEM</span>
+            <h1 id="vt-hero-title">A better way<br />to feel <em>at home.</em></h1>
+            <p>Control your space from the wall or your phone. Thoughtful hardware and simple software work together to make everyday living easier.</p>
+            <div className="vt-hero-actions"><a className="vt-button vt-button-dark" href="#experience">Discover VikaTech <ArrowRight size={18} aria-hidden="true" /></a><a className="vt-button vt-button-light" href="/contact-sales">Talk to our team <ArrowUpRight size={18} aria-hidden="true" /></a></div>
+          </div>
+          <div className="vt-hero-bottom"><span>HOME AUTOMATION, MADE HUMAN</span><a href="#experience" aria-label="Scroll to experience"><ArrowDown size={19} aria-hidden="true" /></a><span>01 / 04</span></div>
+        </section>
+
+        <section className="vt-intro vt-section" id="experience" aria-labelledby="vt-intro-title">
+          <div className="vt-section-heading"><span className="vt-kicker">01 / THE EXPERIENCE</span><h2 id="vt-intro-title">Smart when you need it.<br /><em>Familiar when you don't.</em></h2></div>
+          <div className="vt-intro-right"><p>Good home automation should fit your routine. VikaTech keeps the wall switch you already know and adds connected control, schedules, and a clearer view of what is happening.</p><a className="vt-text-link" href="#hardware">See how it works <ArrowRight size={17} aria-hidden="true" /></a></div>
+          <div className="vt-benefits" aria-label="VikaTech capabilities"><div><span>01</span><strong>Control from anywhere</strong><p>Use the app to manage your connected boards.</p></div><div><span>02</span><strong>Keep the wall switch</strong><p>Physical switching remains part of the system.</p></div><div><span>03</span><strong>Make it your routine</strong><p>Set presets, schedules, and alarms for your space.</p></div></div>
+        </section>
+
+        <section className="vt-hardware vt-section" id="hardware" ref={hardwareRef} aria-labelledby="vt-hardware-title">
+          <div className="vt-hardware-heading"><span className="vt-kicker">02 / INSIDE THE SYSTEM</span><h2 id="vt-hardware-title">The details make<br /><em>the difference.</em></h2><p>Three essential pieces, one considered system. Scroll through the hardware and drag the interactive model to explore it.</p></div>
+          <div className="vt-hardware-layout">
+            <div className="vt-hardware-visual" aria-label={`${chapters[activeChapter].label} hardware view`}>
+              <div className="vt-hardware-canvas">
+                {activeChapter < 2 && hardwareVisible ? <ThreeModelViewer key={activeChapter} modelType={activeChapter === 0 ? "pcb-custom" : "glb"} modelPath={activeChapter === 0 ? "/models/pcb_custom_front.png" : "/models/esp32_wroom.glb"} mtlPath={activeChapter === 0 ? "/models/pcb_custom_back.png" : undefined} autoRotate rotateSpeed={.002} isPCB={activeChapter === 0} /> : activeChapter === 2 ? <div className="vt-power-scene" role="img" aria-label="Illustration of a regulated 5 volt DC supply"><div className="vt-power-box"><span>VIKATECH / POWER</span><strong>5V</strong><small>REGULATED DC SUPPLY</small><i /></div></div> : <img className="vt-board-fallback" src="/models/pcb_custom_front.png" alt="Custom VikaTech PCB" loading="lazy" />}
+              </div>
+              <div className="vt-hardware-caption"><span>{chapters[activeChapter].label}</span><span>{activeChapter < 2 ? "DRAG TO ROTATE" : "SYSTEM ILLUSTRATION"}</span><span>0{activeChapter + 1} / 03</span></div>
+            </div>
+            <div className="vt-hardware-steps">{chapters.map((chapter, index) => <article key={chapter.label} className={`vt-hardware-step ${activeChapter === index ? "is-active" : ""}`} data-chapter={index}><span className="vt-step-count">0{index + 1} / 03 <span>{chapter.label}</span></span><h3>{chapter.title}</h3><p>{chapter.text}</p></article>)}</div>
+          </div>
+        </section>
+
+        <section className="vt-platform vt-section" id="platform" aria-labelledby="vt-platform-title">
+          <div className="vt-platform-copy"><span className="vt-kicker">03 / THE PLATFORM</span><h2 id="vt-platform-title">Your home, in sync.</h2><p>Turn a device on, set a routine, or check its history. VikaTech brings the daily controls together in a dashboard that works across your devices.</p><div className="vt-platform-links"><a href="/boards">Boards <ArrowUpRight size={16} aria-hidden="true" /></a><a href="/presets">Presets <ArrowUpRight size={16} aria-hidden="true" /></a><a href="/schedules">Schedules <ArrowUpRight size={16} aria-hidden="true" /></a><a href="/analytics">Analytics <ArrowUpRight size={16} aria-hidden="true" /></a><a href="/logs">Activity <ArrowUpRight size={16} aria-hidden="true" /></a></div><a className="vt-button vt-button-dark" href="/login">Open the dashboard <ArrowRight size={18} aria-hidden="true" /></a></div>
+          <div className="vt-demo-shell"><div className="vt-demo-top"><span><span className="vt-demo-dot" /> VIKATECH HOME</span><span>INTERACTIVE PREVIEW</span></div><div className="vt-demo-body"><span className="vt-demo-overline">LIVING ROOM</span><h3>Feel right at home.</h3><p>Try a simple switch preview.</p><div className={`vt-light-scene ${demoOn ? "is-on" : ""}`}><div className="vt-lamp"><span className="vt-lamp-shade" /><span className="vt-lamp-pole" /><span className="vt-lamp-base" /></div><span>{demoOn ? "Warm evening light" : "Lights are off"}</span></div><button type="button" className="vt-demo-control" onClick={() => setDemoOn((on) => !on)} aria-pressed={demoOn} aria-label={demoOn ? "Turn preview light off" : "Turn preview light on"}><span><Power size={19} aria-hidden="true" /> Ceiling light</span><span className="vt-demo-switch"><i /></span></button></div></div>
+        </section>
+
+        <section className="vt-close vt-section" aria-labelledby="vt-close-title"><div><span className="vt-kicker">04 / MAKE IT YOURS</span><h2 id="vt-close-title">Ready to make your space feel smarter?</h2><p>Tell us about your home or project. We'll help you explore the right setup.</p><a className="vt-button vt-button-cream" href="/contact-sales">Start a conversation <ArrowUpRight size={18} aria-hidden="true" /></a></div><div className="vt-close-art"><img src="/models/pcb_custom_front.png" alt="VikaTech custom switchboard PCB" loading="lazy" /></div></section>
       </main>
-      <LandingFooter
-        handleScroll={handleScroll}
-        handleShare={handleShare}
-        router={router}
-      />
-      {showStorageNotice && (
-        <aside className="fixed bottom-4 left-4 right-4 z-[70] mx-auto max-w-xl rounded-2xl border border-lp-outline-variant bg-lp-surface-low p-4 shadow-2xl sm:bottom-6 sm:left-6 sm:right-auto" aria-label="Browser storage notice">
-          <p className="text-sm font-bold text-lp-on-surface">Your browser storage</p>
-          <p className="mt-1 text-xs leading-relaxed text-lp-on-surface-variant">VikaTech uses essential browser storage for sign-in and preferences. We do not use advertising cookies. Read our <a href="/privacy-policy" className="font-bold text-lp-primary underline underline-offset-2">Privacy Policy</a>.</p>
-          <button type="button" onClick={dismissStorageNotice} className="mt-3 rounded-lg bg-lp-primary-container px-4 py-2 text-xs font-bold text-lp-on-primary-container">Got it</button>
-        </aside>
-      )}
+
+      <footer className="vt-footer"><div className="vt-footer-brand"><img src="/vikatech_logo.png" alt="VikaTech" /><p>Connected control, designed for real life.</p></div><nav aria-label="Footer navigation"><a href="/contact-sales">Contact</a><a href="/faq">FAQ</a><a href="/partner-program">Partners</a><a href="/privacy-policy">Privacy</a><a href="/terms-of-service">Terms</a></nav><span>c {new Date().getFullYear()} VikaTech</span></footer>
     </div>
   );
 }
