@@ -70,7 +70,7 @@ export default function LandingPage() {
           </div>
           <div className="vt-hero-light-control">
             <span className={`vt-hero-light-icon ${heroLightsOn ? "is-on" : ""}`}><Lightbulb size={19} aria-hidden="true" /></span>
-            <span className="vt-hero-light-copy"><small>LIVING ROOM</small><strong>{heroLightsOn ? "Lights are on" : "Lights are off"}</strong></span>
+            <span className="vt-hero-light-copy"><small>LIVING ROOM</small><strong aria-live="polite">{heroLightsOn ? "Lights are on" : "Lights are off"}</strong></span>
             <button className="vt-hero-light-toggle" type="button" role="switch" aria-checked={heroLightsOn} aria-label={heroLightsOn ? "Turn the house lights off" : "Turn the house lights on"} onClick={() => setHeroLightsOn((on) => !on)}><span /></button>
           </div>
           <div className="vt-hero-bottom"><span>HOME AUTOMATION, MADE HUMAN</span><a href="#experience" aria-label="Scroll to experience"><ArrowDown size={19} aria-hidden="true" /></a><span>01 / 04</span></div>
