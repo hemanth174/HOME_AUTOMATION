@@ -7,6 +7,7 @@ import { createStudioEnvMap } from './three-model-viewer/environment';
 import { disposeMaterial } from './three-model-viewer/materials';
 import { loadModel } from './three-model-viewer/modelLoaders';
 import { createHardwareModel } from './three-model-viewer/productModels';
+import { getOnlineHardwareModel } from './three-model-viewer/onlineModels';
 
 const MODEL_IDS = ['pcb', 'esp32-30pin', 'esp8266-nodemcu', 'smps-5v'];
 
@@ -189,13 +190,29 @@ export default function ThreeModelViewer({ activeModel = 'pcb', autoRotate = fal
       onError: (message) => failModel('pcb', message)
     });
 
-    ['esp32-30pin', 'esp8266-nodemcu', 'smps-5v'].forEach((modelId) => {
+    ['esp32-30pin', 'esp8266-nodemcu'].forEach((modelId) => {
       try {
-        addModel(modelId, createHardwareModel(modelId));
+        const asset = getOnlineHardwareModel(modelId);
+        loadModel({
+          modelType: 'glb',
+          modelPath: asset.modelPath,
+          onLoad: (object) => {
+            object.rotation.x = asset.coordinateRotationX || 0;
+            object.userData.sourcePage = asset.sourcePage;
+            addModel(modelId, object);
+          },
+          onError: (message) => failModel(modelId, message)
+        });
       } catch (err) {
-        failModel(modelId, err?.message || 'Unable to create model');
+        failModel(modelId, err?.message || 'Unable to load online model');
       }
     });
+
+    try {
+      addModel('smps-5v', createHardwareModel('smps-5v'));
+    } catch (err) {
+      failModel('smps-5v', err?.message || 'Unable to load model');
+    }
 
     const resize = () => {
       if (!container.isConnected) return;
