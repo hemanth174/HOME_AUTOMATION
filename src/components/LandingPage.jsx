@@ -18,25 +18,38 @@ const ThreeModelViewer = dynamic(() => import("./ThreeModelViewer"), {
 
 const chapters = [
   {
-    label: "THE BOARD",
+    label: "THE VIKA PCB",
+    modelId: "pcb",
     title: "Purpose-built at the switchboard.",
-    text: "The compact V4 PCB brings the relay outputs and switch inputs together where they are needed. Each board becomes its own node instead of depending on a bulky central hub.",
+    text: "The compact V4 PCB brings relay outputs and switch inputs together inside each switchboard node.",
   },
   {
-    label: "THE CONTROLLER",
-    title: "An ESP32 in every node.",
-    text: "The ESP32 connects the board to your home network and handles local control. Explore the real 3D module by dragging the model beside this story.",
+    label: "ESP32 DEV KIT",
+    modelId: "esp32-30pin",
+    title: "A 30-pin ESP32 controller.",
+    text: "The linked CP2102 development board combines Wi-Fi, Bluetooth, a USB programming interface, and accessible pin rows.",
+    sourceHref: "https://quartzcomponents.com/products/esp32-30-pin-development-board-with-wi-fi-and-bluetooth",
   },
   {
-    label: "THE SUPPLY",
-    title: "Steady power for the electronics.",
-    text: "A dedicated regulated 5V DC supply powers the low-voltage controller. Your physical switches are still part of the experience when connectivity changes.",
+    label: "ESP8266 NODEMCU",
+    modelId: "esp8266-nodemcu",
+    title: "A compact Wi-Fi alternative.",
+    text: "The NodeMCU view shows the ESP8266 board layout, CH340 USB-to-serial interface, and the listed 4 MB flash.",
+    sourceHref: "https://quartzcomponents.com/products/esp8266-ch340-nodemcu-wi-fi-module?variant=39527216840888",
+  },
+  {
+    label: "5V / 2A SMPS",
+    modelId: "smps-5v",
+    title: "A regulated 5V supply.",
+    text: "Explore the open-board AC-to-DC module listed at 5V and 2A, with its transformer, capacitors, switching parts, and terminals.",
+    sourceHref: "https://quartzcomponents.com/products/5v-2a-circuit-switch-power-supply-module-smps-pcb",
   },
 ];
 
 const links = [
   { href: "#experience", label: "Experience" },
   { href: "#hardware", label: "The hardware" },
+  { href: "#continuity", label: "Reliability" },
   { href: "#platform", label: "The platform" },
   { href: "/faq", label: "FAQ" },
 ];
@@ -63,32 +76,61 @@ export default function LandingPage() {
 
   useEffect(() => {
     const section = hardwareRef.current;
-    if (!section || typeof IntersectionObserver === "undefined") return;
-    const reveal = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          setHardwareVisible(true);
-          reveal.disconnect();
+    if (!section) return;
+
+    let reveal;
+    if (typeof IntersectionObserver !== "undefined") {
+      reveal = new IntersectionObserver(
+        ([entry]) => {
+          if (entry.isIntersecting) {
+            setHardwareVisible(true);
+            reveal.disconnect();
+          }
+        },
+        { rootMargin: "250px" },
+      );
+      reveal.observe(section);
+    }
+
+    const steps = Array.from(section.querySelectorAll("[data-chapter]"));
+    let frameId = 0;
+    const updateActiveChapter = () => {
+      frameId = 0;
+      const focusLine = window.innerHeight * 0.48;
+      let nearestIndex = 0;
+      let nearestDistance = Infinity;
+
+      steps.forEach((step, index) => {
+        const rect = step.getBoundingClientRect();
+        const distance =
+          focusLine < rect.top
+            ? rect.top - focusLine
+            : focusLine > rect.bottom
+              ? focusLine - rect.bottom
+              : 0;
+        if (distance < nearestDistance) {
+          nearestDistance = distance;
+          nearestIndex = index;
         }
-      },
-      { rootMargin: "250px" },
-    );
-    reveal.observe(section);
-    const steps = section.querySelectorAll("[data-chapter]");
-    const stepObserver = new IntersectionObserver(
-      (entries) => {
-        const visible = entries
-          .filter((entry) => entry.isIntersecting)
-          .sort((a, b) => b.intersectionRatio - a.intersectionRatio);
-        if (visible[0])
-          setActiveChapter(Number(visible[0].target.dataset.chapter));
-      },
-      { rootMargin: "-22% 0px -38% 0px", threshold: [0, 0.25, 0.5] },
-    );
-    steps.forEach((step) => stepObserver.observe(step));
+      });
+
+      setActiveChapter((current) =>
+        current === nearestIndex ? current : nearestIndex,
+      );
+    };
+    const scheduleUpdate = () => {
+      if (frameId) return;
+      frameId = window.requestAnimationFrame(updateActiveChapter);
+    };
+
+    scheduleUpdate();
+    window.addEventListener("scroll", scheduleUpdate, { passive: true });
+    window.addEventListener("resize", scheduleUpdate, { passive: true });
     return () => {
-      reveal.disconnect();
-      stepObserver.disconnect();
+      if (reveal) reveal.disconnect();
+      window.removeEventListener("scroll", scheduleUpdate);
+      window.removeEventListener("resize", scheduleUpdate);
+      if (frameId) window.cancelAnimationFrame(frameId);
     };
   }, []);
 
@@ -210,7 +252,7 @@ export default function LandingPage() {
             <a href="#experience" aria-label="Scroll to experience">
               <ArrowDown size={19} aria-hidden="true" />
             </a>
-            <span>01 / 04</span>
+            <span>01 / 05</span>
           </div>
         </section>
 
@@ -270,47 +312,22 @@ export default function LandingPage() {
               <em>the difference.</em>
             </h2>
             <p>
-              Three essential pieces, one considered system. Scroll through the
-              hardware and drag the interactive model to explore it.
+              Four components, one connected system. Scroll through the hardware
+              and drag each persistent 3D model to explore it.
             </p>
           </div>
           <div className="vt-hardware-layout">
             <div
               className="vt-hardware-visual"
-              aria-label={`${chapters[activeChapter].label} hardware view`}
+              aria-label={chapters[activeChapter].label + " hardware view"}
             >
               <div className="vt-hardware-canvas">
-                {activeChapter < 2 && hardwareVisible ? (
+                {hardwareVisible ? (
                   <ThreeModelViewer
-                    key={activeChapter}
-                    modelType={activeChapter === 0 ? "pcb-custom" : "glb"}
-                    modelPath={
-                      activeChapter === 0
-                        ? "/models/pcb_custom_front.png"
-                        : "/models/esp32_wroom.glb"
-                    }
-                    mtlPath={
-                      activeChapter === 0
-                        ? "/models/pcb_custom_back.png"
-                        : undefined
-                    }
+                    activeModel={chapters[activeChapter].modelId}
                     autoRotate
-                    rotateSpeed={0.002}
-                    isPCB={activeChapter === 0}
+                    rotateSpeed={0.0014}
                   />
-                ) : activeChapter === 2 ? (
-                  <div
-                    className="vt-power-scene"
-                    role="img"
-                    aria-label="Illustration of a regulated 5 volt DC supply"
-                  >
-                    <div className="vt-power-box">
-                      <span>VIKATECH / POWER</span>
-                      <strong>5V</strong>
-                      <small>REGULATED DC SUPPLY</small>
-                      <i />
-                    </div>
-                  </div>
                 ) : (
                   <img
                     className="vt-board-fallback"
@@ -322,27 +339,82 @@ export default function LandingPage() {
               </div>
               <div className="vt-hardware-caption">
                 <span>{chapters[activeChapter].label}</span>
-                <span>
-                  {activeChapter < 2 ? "DRAG TO ROTATE" : "SYSTEM ILLUSTRATION"}
-                </span>
-                <span>0{activeChapter + 1} / 03</span>
+                <span>DRAG TO ROTATE</span>
+                <span>0{activeChapter + 1} / 04</span>
               </div>
             </div>
             <div className="vt-hardware-steps">
               {chapters.map((chapter, index) => (
                 <article
-                  key={chapter.label}
-                  className={`vt-hardware-step ${activeChapter === index ? "is-active" : ""}`}
+                  key={chapter.modelId}
+                  className={
+                    "vt-hardware-step " +
+                    (activeChapter === index ? "is-active" : "")
+                  }
                   data-chapter={index}
                 >
                   <span className="vt-step-count">
-                    0{index + 1} / 03 <span>{chapter.label}</span>
+                    0{index + 1} / 04 <span>{chapter.label}</span>
                   </span>
                   <h3>{chapter.title}</h3>
                   <p>{chapter.text}</p>
+                  {chapter.sourceHref && (
+                    <a
+                      className="vt-hardware-product-link"
+                      href={chapter.sourceHref}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      View product reference{" "}
+                      <ArrowUpRight size={15} aria-hidden="true" />
+                    </a>
+                  )}
                 </article>
               ))}
             </div>
+          </div>
+        </section>
+
+        <section
+          className="vt-resilience vt-section"
+          id="continuity"
+          aria-labelledby="vt-resilience-title"
+        >
+          <div className="vt-resilience-heading">
+            <div>
+              <span className="vt-kicker">03 / WHEN CONNECTIONS CHANGE</span>
+              <h2 id="vt-resilience-title">Control keeps a local path.</h2>
+            </div>
+            <p>
+              The earlier VikaTech landing page explained the system's fail-safe
+              behavior. Here are the three parts that matter day to day.
+            </p>
+          </div>
+          <div className="vt-resilience-grid">
+            <article className="vt-resilience-item">
+              <span>LOCAL CONTROL</span>
+              <h3>Stay close to the board.</h3>
+              <p>
+                If the router or internet is unavailable, the ESP32 can expose
+                the local HOME-AUTO-LEADER access point for nearby control.
+              </p>
+            </article>
+            <article className="vt-resilience-item">
+              <span>RECONNECT</span>
+              <h3>Catch up when Wi-Fi returns.</h3>
+              <p>
+                Switch events made while offline are queued on the node and
+                sent to Supabase after the connection returns.
+              </p>
+            </article>
+            <article className="vt-resilience-item">
+              <span>WALL SWITCH</span>
+              <h3>Keep the familiar control.</h3>
+              <p>
+                Physical wall switches remain in the loop, while current
+                sensing reports the observed load state back to the dashboard.
+              </p>
+            </article>
           </div>
         </section>
 
@@ -352,7 +424,7 @@ export default function LandingPage() {
           aria-labelledby="vt-platform-title"
         >
           <div className="vt-platform-copy">
-            <span className="vt-kicker">03 / THE PLATFORM</span>
+            <span className="vt-kicker">04 / THE PLATFORM</span>
             <h2 id="vt-platform-title">Your home, in sync.</h2>
             <p>
               Turn a device on, set a routine, or check its history. VikaTech
@@ -387,7 +459,7 @@ export default function LandingPage() {
           aria-labelledby="vt-close-title"
         >
           <div>
-            <span className="vt-kicker">04 / MAKE IT YOURS</span>
+            <span className="vt-kicker">05 / MAKE IT YOURS</span>
             <h2 id="vt-close-title">Ready to make your space feel smarter?</h2>
             <p>
               Tell us about your home or project. We'll help you explore the
