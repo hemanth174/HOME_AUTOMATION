@@ -2,7 +2,7 @@ export const ONLINE_HARDWARE_MODELS = {
   'esp32-30pin': {
     modelPath: '/api/hardware-models/esp32-30pin',
     sourcePage: 'https://www.innerscene.com/tools/library/3d-parts/esp32-devkit-board-bef73658',
-    coordinateRotationX: -Math.PI / 2
+    coordinateRotationX: Math.PI / 2
   },
   'esp8266-nodemcu': {
     modelPath: '/api/hardware-models/esp8266-nodemcu',
