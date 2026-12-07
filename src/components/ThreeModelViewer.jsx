@@ -136,7 +136,7 @@ export default function ThreeModelViewer({ activeModel = 'pcb', autoRotate = fal
         fromWeights,
         targetId: modelId,
         startedAt: performance.now(),
-        duration: window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 320
+        duration: window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 260
       };
       currentModelRef.current = modelId;
     };
@@ -222,15 +222,32 @@ export default function ThreeModelViewer({ activeModel = 'pcb', autoRotate = fal
 
       const transition = transitionRef.current;
       if (transition) {
-        const rawProgress = transition.duration === 0 ? 1 : Math.min(1, (now - transition.startedAt) / transition.duration);
-        const easedProgress = 1 - Math.pow(1 - rawProgress, 3);
-        models.forEach((group, id) => {
-          const start = transition.fromWeights.get(id) || 0;
-          const target = id === transition.targetId ? 1 : 0;
-          setGroupOpacity(group, start + (target - start) * easedProgress);
-        });
+        const rawProgress =
+          transition.duration === 0
+            ? 1
+            : Math.min(1, (now - transition.startedAt) / transition.duration);
+        const fadeOutBoundary = 0.44;
+
+        if (rawProgress <= fadeOutBoundary) {
+          const fadeOutProgress =
+            1 - Math.pow(1 - rawProgress / fadeOutBoundary, 3);
+          models.forEach((group, id) => {
+            const start = transition.fromWeights.get(id) || 0;
+            setGroupOpacity(group, start * (1 - fadeOutProgress));
+          });
+        } else {
+          const fadeInProgress =
+            (rawProgress - fadeOutBoundary) / (1 - fadeOutBoundary);
+          const easedFadeIn = 1 - Math.pow(1 - fadeInProgress, 3);
+          models.forEach((group, id) =>
+            setGroupOpacity(group, id === transition.targetId ? easedFadeIn : 0),
+          );
+        }
+
         if (rawProgress >= 1) {
-          models.forEach((group, id) => setGroupOpacity(group, id === transition.targetId ? 1 : 0));
+          models.forEach((group, id) =>
+            setGroupOpacity(group, id === transition.targetId ? 1 : 0),
+          );
           transitionRef.current = null;
         }
       }
@@ -271,7 +288,7 @@ export default function ThreeModelViewer({ activeModel = 'pcb', autoRotate = fal
           fromWeights,
           targetId: activeModel,
           startedAt: performance.now(),
-          duration: window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 320
+          duration: window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 260
         };
         currentModelRef.current = activeModel;
       }
