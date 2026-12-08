@@ -1,6 +1,6 @@
 'use client';
 
-import { Eye, EyeOff, LoaderCircle } from 'lucide-react';
+import { Eye, EyeOff, LoaderCircle, LockKeyhole, Mail } from 'lucide-react';
 
 function GoogleIcon() {
   return (
@@ -41,7 +41,7 @@ function OAuthButton({ provider, label, icon, onClick, loading, oauthProvider })
       onClick={onClick}
       disabled={disabled}
       aria-busy={isLoading}
-      className="flex items-center justify-center gap-3 w-full min-h-[48px] py-3 rounded-xl text-[15px] font-semibold border-[1.5px] border-border bg-card text-text transition-all hover:bg-card-alt hover:border-accent/40 active:scale-[0.99] cursor-pointer disabled:opacity-50 disabled:cursor-wait"
+      className="login-provider-button flex items-center justify-center gap-3 w-full min-h-[48px] py-3 rounded-xl text-[15px] font-semibold border-[1.5px] border-border bg-card text-text transition-all hover:bg-card-alt hover:border-accent/40 active:scale-[0.99] cursor-pointer disabled:opacity-50 disabled:cursor-wait"
     >
       {isLoading ? <LoaderCircle className="h-5 w-5 animate-spin motion-reduce:animate-none" aria-hidden="true" /> : icon}
       <span>{isLoading ? `Opening ${label}…` : `Continue with ${label}`}</span>
@@ -50,12 +50,25 @@ function OAuthButton({ provider, label, icon, onClick, loading, oauthProvider })
 }
 
 export default function LoginForm({ email, setEmail, password, setPassword, showPass, setShowPass, loading, oauthProvider, handleLogin, handleGoogleSignIn, handleGithubSignIn, handleMicrosoftSignIn, switchView }) {
-  return <form className="flex flex-col gap-4" onSubmit={handleLogin} noValidate={false}>
-    <div className="flex flex-col gap-1.5 min-w-0"><label htmlFor="login-email" className="text-xs font-extrabold tracking-wide text-text-muted">Email</label><input id="login-email" className="w-full px-4 min-h-[48px] rounded-xl border-[1.5px] border-border bg-input text-text text-base outline-none transition-all focus:border-accent focus-visible:ring-2 focus-visible:ring-accent/40 focus:shadow-[0_0_0_3px_var(--accent-bg)]" type="email" autoComplete="email" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" required /></div>
-    <div className="flex flex-col gap-1.5 min-w-0"><label htmlFor="login-password" className="text-xs font-extrabold tracking-wide text-text-muted">Password</label><div className="flex rounded-xl border-[1.5px] border-border bg-input overflow-hidden focus-within:border-accent focus-within:shadow-[0_0_0_3px_var(--accent-bg)] transition-all"><input id="login-password" className="w-full min-w-0 flex-1 px-4 min-h-[48px] bg-transparent text-text text-base outline-none" type={showPass ? 'text' : 'password'} autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Your password" required /><button className="w-[52px] min-h-[48px] flex items-center justify-center text-text-muted hover:text-text active:scale-95 transition-all cursor-pointer shrink-0" onClick={() => setShowPass(!showPass)} type="button" aria-label={showPass ? 'Hide password' : 'Show password'} aria-pressed={showPass}>{showPass ? <Eye size={20} /> : <EyeOff size={20} />}</button></div></div>
-    <button className="w-full min-h-[52px] py-3 rounded-xl text-[15px] font-bold bg-accent text-[var(--btn-text)] transition-all hover:bg-accent-hover active:translate-y-0 cursor-pointer shadow-gold-glow mt-1 disabled:opacity-60" type="submit" disabled={loading}>{loading ? 'Signing in...' : 'Sign In'}</button>
-    <div className="relative my-2 text-center text-[10px] font-extrabold uppercase tracking-widest text-text-muted before:absolute before:top-1/2 before:left-0 before:h-px before:w-[40%] before:bg-border after:absolute after:top-1/2 after:right-0 after:h-px after:w-[40%] after:bg-border"><span>or</span></div>
-    <div className="flex flex-col gap-2.5">
+  return <form className="login-form-panel flex flex-col gap-4" onSubmit={handleLogin} noValidate={false}>
+    <div className="login-field-group flex flex-col gap-2 min-w-0">
+      <label htmlFor="login-email" className="login-field-label text-xs font-extrabold tracking-wide text-text-muted">Email address</label>
+      <div className="login-field-shell flex items-center gap-3 rounded-xl border-[1.5px] border-border bg-input px-4 transition-all">
+        <Mail className="login-field-icon h-[18px] w-[18px] shrink-0" aria-hidden="true" />
+        <input id="login-email" className="login-field-input min-w-0 flex-1 bg-transparent text-base outline-none" type="email" autoComplete="email" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" required />
+      </div>
+    </div>
+    <div className="login-field-group flex flex-col gap-2 min-w-0">
+      <label htmlFor="login-password" className="login-field-label text-xs font-extrabold tracking-wide text-text-muted">Password</label>
+      <div className="login-field-shell flex items-center gap-3 rounded-xl border-[1.5px] border-border bg-input px-4 transition-all">
+        <LockKeyhole className="login-field-icon h-[18px] w-[18px] shrink-0" aria-hidden="true" />
+        <input id="login-password" className="login-field-input min-w-0 flex-1 bg-transparent text-base outline-none" type={showPass ? 'text' : 'password'} autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Your password" required />
+        <button className="login-password-toggle flex h-10 w-10 shrink-0 items-center justify-center rounded-lg transition-all cursor-pointer" onClick={() => setShowPass(!showPass)} type="button" aria-label={showPass ? 'Hide password' : 'Show password'} aria-pressed={showPass}>{showPass ? <Eye size={19} /> : <EyeOff size={19} />}</button>
+      </div>
+    </div>
+    <button className="login-submit-button w-full min-h-[52px] py-3 rounded-xl text-[15px] font-bold bg-accent text-[var(--btn-text)] transition-all hover:bg-accent-hover active:translate-y-0 cursor-pointer shadow-gold-glow mt-1 disabled:opacity-60" type="submit" disabled={loading}>{loading ? 'Signing in...' : 'Sign In'}</button>
+    <div className="login-divider relative my-2 text-center text-[10px] font-extrabold uppercase tracking-widest text-text-muted before:absolute before:top-1/2 before:left-0 before:h-px before:w-[40%] before:bg-border after:absolute after:top-1/2 after:right-0 after:h-px after:w-[40%] after:bg-border"><span>or</span></div>
+    <div className="login-oauth-list flex flex-col gap-2.5">
       <OAuthButton provider="google" label="Google" icon={<GoogleIcon />} onClick={handleGoogleSignIn} loading={loading} oauthProvider={oauthProvider} />
       <OAuthButton provider="github" label="GitHub" icon={<GitHubIcon />} onClick={handleGithubSignIn} loading={loading} oauthProvider={oauthProvider} />
       <OAuthButton provider="azure" label="Microsoft" icon={<MicrosoftIcon />} onClick={handleMicrosoftSignIn} loading={loading} oauthProvider={oauthProvider} />

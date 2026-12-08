@@ -555,10 +555,13 @@ export default function MainLayoutWrapper({ children, className = "" }) {
     };
   }, [deviceAccess, requiresApproval, router, user]);
 
-  // Loading / access screens. Protected pages never render children until
-  // the approval check has completed successfully. The server always renders
-  // the loader for protected routes so hydration matches the client.
-  if (requiresApproval && (typeof window === 'undefined' || !accessReady)) {
+  // Keep protected routes behind approval while allowing the public landing
+  // page to start its intro as the access check runs in the background.
+  if (
+    requiresApproval &&
+    cleanPath !== '/' &&
+    (typeof window === 'undefined' || !accessReady)
+  ) {
     return <Loader message="Checking access..." />;
   }
   if (requiresApproval && access === 'device-pending') {

@@ -2,7 +2,6 @@
 
 import { useEffect, useRef } from "react";
 import { Download } from "lucide-react";
-import ThemeToggle from "./ThemeToggle";
 
 export default function LandingPageHeader({
   activeNav,
@@ -103,7 +102,6 @@ export default function LandingPageHeader({
           </button>
         </nav>
         <div className="flex shrink-0 items-center gap-2.5 sm:gap-3 md:gap-4">
-          <ThemeToggle size={14} className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full border border-lp-outline-variant text-lp-on-surface-variant transition-colors hover:bg-lp-primary-container/10 hover:text-lp-primary disabled:cursor-wait disabled:opacity-70 sm:h-9 sm:w-9" />
           <button
             ref={cartRef}
             onClick={() => router.push("/contact-sales")}

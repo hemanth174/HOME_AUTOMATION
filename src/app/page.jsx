@@ -4,7 +4,6 @@ import { useState, useEffect } from 'react';
 import { supabase } from '@/lib/supabase';
 import Dashboard from '@/components/Dashboard';
 import LandingPage from '@/components/LandingPage';
-import Loader from '@/components/Loader';
 
 export default function Home() {
   const [user, setUser] = useState(null);
@@ -49,7 +48,7 @@ export default function Home() {
   }, []);
 
   if (loading) {
-    return <Loader message="Loading VikaTech..." />;
+    return <LandingPage />;
   }
 
   if (user) {

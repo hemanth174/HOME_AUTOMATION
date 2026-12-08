@@ -29,9 +29,6 @@
   outline: 3px solid #d2a548;
   outline-offset: 4px;
 }
-.vt-landing :is(h1, h2, h3, p) {
-  margin-top: 0;
-}
 .vt-landing section[id] {
   scroll-margin-top: 92px;
 }
@@ -257,7 +254,7 @@
 .vt-hero-bottom {
   position: absolute;
   bottom: 88px;
-  left: clamp(38px, 6vw, 110px);
+  left: clamp(18px, 6vw, 110px);
   right: 38px;
   display: flex;
   align-items: center;
@@ -885,12 +882,12 @@
   right: 0;
   bottom: 0;
   min-width: 300px;
-  width: min(520px, 56%);
+  /* width: min(20px, 56%); */
   justify-content: center;
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 16px 20px 16px 24px;
+  padding: 16px 10px 16px 14px;
   border: 1px solid rgba(255, 255, 255, 0.85);
   border-right: 0;
   border-bottom: 0;
@@ -906,7 +903,7 @@
   flex: 0 0 auto;
   display: grid;
   place-items: center;
-  border-radius: 12px;
+  border-radius: 100px;
   color: #6a7789;
   background: #e9edf2;
   transition:
@@ -983,7 +980,7 @@
     width: min(285px, 100%);
     padding: 10px 18px 10px 14px;
     gap: 10px;
-    border-radius: 48px 0 32px 0;
+     border-radius: 28px  0 0;
   }
   .vt-hero-light-toggle {
     width: 50px;

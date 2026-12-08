@@ -6,9 +6,9 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { createStudioEnvMap } from './three-model-viewer/environment';
 import { disposeMaterial } from './three-model-viewer/materials';
 import { loadModel } from './three-model-viewer/modelLoaders';
-import { createHardwareModel } from './three-model-viewer/productModels';
 
-const MODEL_IDS = ['pcb', 'esp32-30pin', 'esp8266-nodemcu', 'smps-5v'];
+const MODEL_IDS = ['pcb', 'esp32-devkit'];
+const DEFAULT_MODEL_ROTATION = [0.28, -0.48, 0.02];
 
 function setGroupOpacity(group, opacity) {
   const value = THREE.MathUtils.clamp(opacity, 0, 1);
@@ -27,27 +27,58 @@ function setGroupOpacity(group, opacity) {
         material.userData.hardwareBaseTransparent = material.transparent;
         material.userData.hardwareBaseDepthWrite = material.depthWrite;
       }
-      const baseOpacity = material.userData.hardwareBaseOpacity;
-      material.opacity = baseOpacity * value;
+      material.opacity = material.userData.hardwareBaseOpacity * value;
       material.transparent = material.userData.hardwareBaseTransparent || value < 0.999;
       material.depthWrite = value < 0.999 ? false : material.userData.hardwareBaseDepthWrite;
     });
   });
 }
 
-export default function ThreeModelViewer({ activeModel = 'pcb', autoRotate = false, rotateSpeed = 0.0015 }) {
+function disposeObject(object) {
+  object.traverse((child) => {
+    if (child.geometry) child.geometry.dispose();
+    if (child.material) {
+      (Array.isArray(child.material) ? child.material : [child.material]).forEach(disposeMaterial);
+    }
+  });
+}
+
+export default function ThreeModelViewer({
+  activeModel = 'pcb',
+  autoRotate = false,
+  autoRotateRange = 0,
+  rotateSpeed = 0.0012,
+  modelPath = '/models/esp32-devkit-board.glb',
+  modelRotation = DEFAULT_MODEL_ROTATION,
+  modelSize = 5.25,
+  fallbackSrc,
+  fallbackAlt = 'Static hardware model preview',
+  ariaLabel = 'Interactive VikaTech PCB and ESP32 models',
+  onFallbackChange,
+}) {
   const containerRef = useRef(null);
   const modelStateRef = useRef(null);
   const transitionRef = useRef(null);
   const activeModelRef = useRef(activeModel);
   const currentModelRef = useRef(null);
+  const failedModelsRef = useRef(new Set());
+  const webglUnavailableRef = useRef(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   activeModelRef.current = activeModel;
 
   useEffect(() => {
+    onFallbackChange?.(Boolean(error));
+  }, [error, onFallbackChange]);
+
+  useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
+
+    setLoading(true);
+    setError(null);
+    failedModelsRef.current = new Set();
+    webglUnavailableRef.current = false;
 
     const width = container.clientWidth || 400;
     const height = container.clientHeight || 400;
@@ -60,7 +91,8 @@ export default function ThreeModelViewer({ activeModel = 'pcb', autoRotate = fal
     try {
       renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
     } catch (err) {
-      console.error('WebGL Initialization failed:', err);
+      console.error('WebGL initialization failed:', err);
+      webglUnavailableRef.current = true;
       setError('WebGL is not supported or enabled in this browser.');
       setLoading(false);
       return;
@@ -71,7 +103,7 @@ export default function ThreeModelViewer({ activeModel = 'pcb', autoRotate = fal
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.25;
+    renderer.toneMappingExposure = 1.2;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.useLegacyLights = false;
     container.appendChild(renderer.domElement);
@@ -80,13 +112,13 @@ export default function ThreeModelViewer({ activeModel = 'pcb', autoRotate = fal
     controls.enableDamping = true;
     controls.dampingFactor = 0.075;
     controls.enablePan = false;
-    controls.minDistance = 5.6;
+    controls.minDistance = 4.8;
     controls.maxDistance = 17;
     controls.maxPolarAngle = Math.PI * 0.9;
     controls.target.set(0, 0, 0);
 
     scene.environment = createStudioEnvMap(renderer);
-    scene.add(new THREE.AmbientLight(0xffffff, 0.34));
+    scene.add(new THREE.AmbientLight(0xffffff, 0.36));
     const hemisphere = new THREE.HemisphereLight(0xffffff, 0x45566b, 0.8);
     hemisphere.position.set(0, 20, 0);
     scene.add(hemisphere);
@@ -136,17 +168,14 @@ export default function ThreeModelViewer({ activeModel = 'pcb', autoRotate = fal
         fromWeights,
         targetId: modelId,
         startedAt: performance.now(),
-        duration: window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 260
+        duration: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 0 : 260,
       };
       currentModelRef.current = modelId;
     };
 
     const addModel = (modelId, object) => {
       if (disposed) {
-        object.traverse((child) => {
-          if (child.geometry) child.geometry.dispose();
-          if (child.material) (Array.isArray(child.material) ? child.material : [child.material]).forEach(disposeMaterial);
-        });
+        disposeObject(object);
         return;
       }
 
@@ -157,8 +186,8 @@ export default function ThreeModelViewer({ activeModel = 'pcb', autoRotate = fal
       object.position.sub(center);
 
       const normalized = new THREE.Group();
-      normalized.rotation.set(0.28, -0.48, 0.02);
-      normalized.scale.setScalar(5.25 / maxDimension);
+      normalized.rotation.set(...modelRotation);
+      normalized.scale.setScalar(modelSize / maxDimension);
       normalized.add(object);
       normalized.userData.modelId = modelId;
       normalized.userData.fadeOpacity = 0;
@@ -167,6 +196,7 @@ export default function ThreeModelViewer({ activeModel = 'pcb', autoRotate = fal
       setGroupOpacity(normalized, 0);
 
       if (activeModelRef.current === modelId) {
+        setError(null);
         if (currentModelRef.current === null) {
           setGroupOpacity(normalized, 1);
           currentModelRef.current = modelId;
@@ -179,6 +209,11 @@ export default function ThreeModelViewer({ activeModel = 'pcb', autoRotate = fal
 
     const failModel = (modelId, message) => {
       console.error('3D model load failed:', modelId, message);
+      failedModelsRef.current.add(modelId);
+      if (activeModelRef.current === modelId) {
+        setError(message || 'The selected hardware model could not be loaded.');
+        setLoading(false);
+      }
       markComplete(true);
     };
 
@@ -186,15 +221,13 @@ export default function ThreeModelViewer({ activeModel = 'pcb', autoRotate = fal
       modelType: 'pcb-custom',
       modelPath: '/models/pcb_custom_front.png',
       onLoad: (object) => addModel('pcb', object),
-      onError: (message) => failModel('pcb', message)
+      onError: (message) => failModel('pcb', message),
     });
-
-    ['esp32-30pin', 'esp8266-nodemcu', 'smps-5v'].forEach((modelId) => {
-      try {
-        addModel(modelId, createHardwareModel(modelId));
-      } catch (err) {
-        failModel(modelId, err?.message || 'Unable to create model');
-      }
+    loadModel({
+      modelType: 'glb',
+      modelPath,
+      onLoad: (object) => addModel('esp32-devkit', object),
+      onError: (message) => failModel('esp32-devkit', message),
     });
 
     const resize = () => {
@@ -214,40 +247,39 @@ export default function ThreeModelViewer({ activeModel = 'pcb', autoRotate = fal
       window.addEventListener('resize', resize, { passive: true });
     }
 
+    const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     let animationFrameId = 0;
-    const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const animate = (now) => {
       animationFrameId = requestAnimationFrame(animate);
-      if (autoRotate && !reduceMotion) stage.rotation.y += rotateSpeed;
+      if (autoRotate && !reduceMotion) {
+        if (autoRotateRange > 0) {
+          stage.rotation.y = Math.sin(now * 0.00012) * autoRotateRange;
+        } else {
+          stage.rotation.y += rotateSpeed;
+        }
+      }
 
       const transition = transitionRef.current;
       if (transition) {
-        const rawProgress =
-          transition.duration === 0
-            ? 1
-            : Math.min(1, (now - transition.startedAt) / transition.duration);
+        const rawProgress = transition.duration === 0
+          ? 1
+          : Math.min(1, (now - transition.startedAt) / transition.duration);
         const fadeOutBoundary = 0.44;
 
         if (rawProgress <= fadeOutBoundary) {
-          const fadeOutProgress =
-            1 - Math.pow(1 - rawProgress / fadeOutBoundary, 3);
+          const fadeOutProgress = 1 - Math.pow(1 - rawProgress / fadeOutBoundary, 3);
           models.forEach((group, id) => {
             const start = transition.fromWeights.get(id) || 0;
             setGroupOpacity(group, start * (1 - fadeOutProgress));
           });
         } else {
-          const fadeInProgress =
-            (rawProgress - fadeOutBoundary) / (1 - fadeOutBoundary);
+          const fadeInProgress = (rawProgress - fadeOutBoundary) / (1 - fadeOutBoundary);
           const easedFadeIn = 1 - Math.pow(1 - fadeInProgress, 3);
-          models.forEach((group, id) =>
-            setGroupOpacity(group, id === transition.targetId ? easedFadeIn : 0),
-          );
+          models.forEach((group, id) => setGroupOpacity(group, id === transition.targetId ? easedFadeIn : 0));
         }
 
         if (rawProgress >= 1) {
-          models.forEach((group, id) =>
-            setGroupOpacity(group, id === transition.targetId ? 1 : 0),
-          );
+          models.forEach((group, id) => setGroupOpacity(group, id === transition.targetId ? 1 : 0));
           transitionRef.current = null;
         }
       }
@@ -263,53 +295,80 @@ export default function ThreeModelViewer({ activeModel = 'pcb', autoRotate = fal
       if (resizeObserver) resizeObserver.disconnect();
       else window.removeEventListener('resize', resize, { passive: true });
       controls.dispose();
-      scene.traverse((object3d) => {
-        if (!object3d.isMesh && !object3d.isLineSegments) return;
-        if (object3d.geometry) object3d.geometry.dispose();
-        if (object3d.material) (Array.isArray(object3d.material) ? object3d.material : [object3d.material]).forEach(disposeMaterial);
-      });
+      disposeObject(stage);
       if (scene.environment) scene.environment.dispose();
       if (container.contains(renderer.domElement)) container.removeChild(renderer.domElement);
       renderer.dispose();
       modelStateRef.current = null;
       transitionRef.current = null;
     };
-  }, [autoRotate, rotateSpeed]);
+  }, [autoRotate, autoRotateRange, modelPath, modelRotation, modelSize, rotateSpeed]);
 
   useEffect(() => {
+    if (webglUnavailableRef.current) return;
+    if (failedModelsRef.current.has(activeModel)) {
+      setError('The selected hardware model could not be loaded.');
+      setLoading(false);
+      return;
+    }
+
     const state = modelStateRef.current;
-    if (state?.models.has(activeModel)) {
-      const model = state.models.get(activeModel);
-      if (model.userData.fadeOpacity === undefined) setGroupOpacity(model, 0);
-      if (currentModelRef.current !== activeModel) {
-        const fromWeights = new Map();
-        state.models.forEach((group, id) => fromWeights.set(id, group.userData.fadeOpacity || 0));
-        transitionRef.current = {
-          fromWeights,
-          targetId: activeModel,
-          startedAt: performance.now(),
-          duration: window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 260
-        };
-        currentModelRef.current = activeModel;
-      }
+    if (state?.models.has(activeModel)) setError(null);
+    if (state?.models.has(activeModel) && currentModelRef.current !== activeModel) {
+      const fromWeights = new Map();
+      state.models.forEach((group, id) => fromWeights.set(id, group.userData.fadeOpacity || 0));
+      const nextModel = state.models.get(activeModel);
+      nextModel.visible = true;
+      transitionRef.current = {
+        fromWeights,
+        targetId: activeModel,
+        startedAt: performance.now(),
+        duration: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 0 : 260,
+      };
+      currentModelRef.current = activeModel;
     }
   }, [activeModel]);
 
   return (
-    <div className="relative w-full h-full min-h-[300px]" aria-label="Interactive hardware models">
-      <div ref={containerRef} className="absolute inset-0 w-full h-full outline-none" />
-      {loading && !error && <div className="absolute inset-0 flex flex-col items-center justify-center bg-lp-bg/40 backdrop-blur-sm z-20 pointer-events-none transition-all duration-300">
-        <div className="relative flex items-center justify-center"><div className="w-12 h-12 rounded-full border-2 border-lp-primary-container/20 border-t-lp-primary-container animate-spin" /><div className="absolute w-2 h-2 rounded-full bg-lp-primary-container animate-pulse" /></div>
-        <span className="mt-4 font-label-caps text-[10px] text-lp-primary-container tracking-[0.25em] uppercase font-bold animate-pulse">Loading 3D hardware...</span>
-      </div>}
-      {error && <div className="absolute inset-0 flex items-center justify-center bg-lp-bg/60 z-20 p-6">
-        <div className="max-w-md w-full rounded-lg border border-status-critical/30 bg-lp-surface-lowest p-6 shadow-2xl flex flex-col items-center text-center">
-          <span className="material-symbols-outlined text-status-critical text-4xl mb-3">warning</span>
-          <h4 className="text-sm font-label-caps text-white font-bold uppercase tracking-wider mb-2">3D Viewer Unavailable</h4>
-          <p className="text-xs text-lp-on-surface-variant leading-relaxed mb-4">{error} Please reload the page to try again.</p>
-          <button onClick={() => window.location.reload()} className="px-4 py-2 border border-lp-outline hover:bg-white/5 transition-all text-[10px] font-label-caps text-white font-bold rounded cursor-pointer">Reload</button>
+    <div
+      className="relative h-full min-h-[300px] w-full"
+      role="group"
+      aria-label={error && fallbackSrc ? `${ariaLabel}; static image shown because 3D is unavailable` : ariaLabel}
+    >
+      <div ref={containerRef} className="absolute inset-0 h-full w-full outline-none" />
+      {loading && !error && (
+        <div className="pointer-events-none absolute inset-0 z-20 flex flex-col items-center justify-center bg-white/30 backdrop-blur-sm">
+          <div className="relative flex items-center justify-center">
+            <div className="h-12 w-12 animate-spin rounded-full border-2 border-blue-900/15 border-t-blue-900 motion-reduce:animate-none" />
+            <div className="absolute h-2 w-2 animate-pulse rounded-full bg-blue-900 motion-reduce:animate-none" />
+          </div>
+          <span className="mt-4 font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-blue-950">
+            Loading 3D hardware...
+          </span>
         </div>
-      </div>}
+      )}
+      {error && fallbackSrc && (
+        <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-[#f0f3f6] p-8">
+          <img className="min-h-0 w-full flex-1 object-contain" src={fallbackSrc} alt={fallbackAlt} />
+          <span role="status" className="mt-2 text-center text-[9px] font-semibold uppercase tracking-[0.12em] text-slate-600">
+            Static preview shown / 3D interaction unavailable
+          </span>
+        </div>
+      )}
+      {error && !fallbackSrc && (
+        <div className="absolute inset-0 z-20 flex items-center justify-center bg-white/70 p-6">
+          <div className="flex w-full max-w-md flex-col items-center rounded-xl border border-blue-900/15 bg-white p-6 text-center shadow-xl">
+            <h4 className="mb-2 text-sm font-bold uppercase tracking-wider text-blue-950">3D viewer unavailable</h4>
+            <p className="mb-4 text-xs leading-relaxed text-slate-600">{error} Please reload the page to try again.</p>
+            <button
+              onClick={() => window.location.reload()}
+              className="cursor-pointer rounded border border-blue-900/20 px-4 py-2 text-[10px] font-bold uppercase tracking-wider text-blue-950 transition hover:bg-blue-50"
+            >
+              Reload
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
