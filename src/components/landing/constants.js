@@ -1,4 +1,3 @@
-export const INTRO_SESSION_KEY = "vikatech-cinematic-intro-v2";
 export const INTRO_COMPLETE_AT = 6500;
 export const INTRO_WORDMARK_START = 760;
 export const INTRO_WORDMARK_STROKE_WIDTH = 20;

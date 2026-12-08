@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect } from "react";
-import { EASE_OUT, INTRO_SESSION_KEY } from "./constants";
+import { EASE_OUT } from "./constants";
 import { runLandingIntroTimeline } from "./landingIntroSequence";
 
 const useIsomorphicLayoutEffect =
@@ -29,19 +29,6 @@ export default function useLandingIntro({
   useIsomorphicLayoutEffect(() => {
     const overlay = introRootRef.current;
     if (!overlay) return undefined;
-
-    const isDevelopment = process.env.NODE_ENV !== "production";
-    if (!isDevelopment) {
-      try {
-        if (window.sessionStorage.getItem(INTRO_SESSION_KEY) === "1") {
-          setHeroLightPhase("on");
-          setIntroVisible(false);
-          return undefined;
-        }
-      } catch {
-        // Play the intro if browser storage is unavailable.
-      }
-    }
 
     let active = true;
     let completed = false;
@@ -175,13 +162,6 @@ export default function useLandingIntro({
       unlockPage();
       restoreIntroStyles();
       setHeroLightPhase("on");
-      if (!isDevelopment) {
-        try {
-          window.sessionStorage.setItem(INTRO_SESSION_KEY, "1");
-        } catch {
-          // Storage is only an optimization for production sessions.
-        }
-      }
       setIntroVisible(false);
     };
 
