@@ -104,6 +104,6 @@ export async function POST(request, { params }) {
     fileName: board.board_identifier + '-secure-provisioning.cpp',
     firmware,
     boardIdentifier: board.board_identifier,
-    note: 'Flash this firmware once. Future remote configuration changes and restarts will use the device API.',
+    note: 'Flash this firmware once. Future remote Wi-Fi configuration changes will use the device API.',
   }, { headers: { 'Cache-Control': 'no-store, private' } });
 }

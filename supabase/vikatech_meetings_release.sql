@@ -17,7 +17,7 @@ alter table public.admin_feature_requests
   add constraint admin_feature_requests_feature_key_check
   check (feature_key in (
     'support', 'support_create', 'support_delete', 'orders_view', 'orders_manage',
-    'approvals', 'hardware', 'mqtt', 'monitoring', 'voice_plans',
+    'approvals', 'hardware', 'mqtt', 'voice_plans',
     'software_plans', 'meetings'
   ));
 
@@ -32,7 +32,7 @@ begin
   if auth.role() <> 'service_role' then raise exception 'Service role required'; end if;
   if p_feature not in (
     'support', 'support_create', 'support_delete', 'orders_view', 'orders_manage',
-    'approvals', 'hardware', 'mqtt', 'monitoring', 'voice_plans',
+    'approvals', 'hardware', 'mqtt', 'voice_plans',
     'software_plans', 'meetings'
   ) or p_enabled is null then raise exception 'Invalid permission change'; end if;
 

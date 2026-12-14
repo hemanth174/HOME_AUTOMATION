@@ -1,0 +1,439 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="theme-color" content="#0b1020" />
+    <title>Link VikaTech Lighting</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+      body {
+        background:
+          radial-gradient(circle at 14% 15%, rgba(245, 158, 11, 0.13), transparent 28rem),
+          radial-gradient(circle at 88% 84%, rgba(59, 130, 246, 0.12), transparent 30rem),
+          #0b1020;
+      }
+      [data-screen].hidden { display: none; }
+      .screen-in { animation: screen-in .24s ease-out both; }
+      @keyframes screen-in {
+        from { opacity: 0; transform: translateY(7px); }
+        to { opacity: 1; transform: translateY(0); }
+      }
+      .soft-grid {
+        background-image: linear-gradient(rgba(255,255,255,.025) 1px, transparent 1px),
+          linear-gradient(90deg, rgba(255,255,255,.025) 1px, transparent 1px);
+        background-size: 34px 34px;
+        mask-image: linear-gradient(to bottom, black, transparent 85%);
+      }
+      @media (prefers-reduced-motion: reduce) {
+        *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; }
+      }
+    </style>
+  </head>
+  <body class="min-h-screen text-slate-100 antialiased selection:bg-amber-300 selection:text-slate-950">
+    <div aria-hidden="true" class="soft-grid pointer-events-none fixed inset-0"></div>
+
+    <div class="relative mx-auto flex min-h-screen w-full max-w-6xl flex-col px-4 py-6 sm:px-6 sm:py-10">
+      <header class="mx-auto flex w-full max-w-2xl items-center gap-3">
+        <div class="grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-amber-200/20 bg-amber-300/10 text-amber-300 shadow-lg shadow-amber-950/20" aria-hidden="true">
+          <svg viewBox="0 0 24 24" class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="m3 10 9-7 9 7v9a2 2 0 0 1-2 2h-4v-6H9v6H5a2 2 0 0 1-2-2z" />
+            <path d="M12 6.5v2.2m-1.8-.9 1.8.9 1.8-.9" />
+          </svg>
+        </div>
+        <div>
+          <p class="text-xs font-semibold uppercase tracking-[0.24em] text-amber-300">VikaTech</p>
+          <p class="text-sm text-slate-400">Lighting account linking</p>
+        </div>
+      </header>
+
+      <main class="mx-auto my-auto w-full max-w-2xl py-8 sm:py-12">
+        <div class="overflow-hidden rounded-[2rem] border border-white/10 bg-slate-900/85 shadow-2xl shadow-black/40 backdrop-blur-xl">
+          <div class="h-1 bg-gradient-to-r from-amber-300 via-yellow-500 to-orange-400"></div>
+          <div class="p-6 sm:p-10">
+            <div id="globalAlert" class="mb-6 hidden rounded-2xl border border-rose-400/25 bg-rose-400/10 px-4 py-3 text-sm leading-6 text-rose-100" role="alert" aria-live="assertive"></div>
+
+            <section data-screen id="loadingScreen" class="py-12 text-center" aria-live="polite">
+              <div class="mx-auto mb-5 h-10 w-10 animate-spin rounded-full border-2 border-slate-700 border-t-amber-300" aria-hidden="true"></div>
+              <h1 class="text-xl font-semibold text-white">Preparing secure account linking</h1>
+              <p class="mt-2 text-sm text-slate-400">Checking your sign-in and Google Home request…</p>
+            </section>
+
+            <section data-screen id="missingScreen" class="hidden py-4 text-center">
+              <div class="mx-auto mb-5 grid h-14 w-14 place-items-center rounded-2xl bg-amber-300/10 text-amber-300" aria-hidden="true">
+                <svg viewBox="0 0 24 24" class="h-7 w-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v4m0 4h.01"/></svg>
+              </div>
+              <p class="text-xs font-semibold uppercase tracking-[0.22em] text-amber-300">Account linking request missing</p>
+              <h1 class="mt-3 text-2xl font-semibold tracking-tight text-white sm:text-3xl">Open this page through Google Home</h1>
+              <p class="mx-auto mt-3 max-w-md text-sm leading-6 text-slate-400">This page needs an <code class="rounded bg-white/10 px-1.5 py-0.5 text-slate-200">authorization_id</code> from Supabase. Go back to Google Home and start linking your VikaTech Lighting account again.</p>
+            </section>
+
+            <section data-screen id="loginScreen" class="hidden">
+              <div class="mb-7">
+                <p class="text-xs font-semibold uppercase tracking-[0.22em] text-amber-300">Step 1 of 2</p>
+                <h1 class="mt-2 text-2xl font-semibold tracking-tight text-white sm:text-3xl">Sign in to VikaTech</h1>
+                <p class="mt-2 text-sm leading-6 text-slate-400">Sign in to choose whether Google Home can link to your lighting account.</p>
+              </div>
+
+              <form id="loginForm" class="space-y-5" novalidate>
+                <div>
+                  <label for="email" class="mb-2 block text-sm font-medium text-slate-200">Email address</label>
+                  <input id="email" name="email" type="email" autocomplete="email" inputmode="email" required maxlength="254" class="w-full rounded-xl border border-white/10 bg-slate-950/70 px-4 py-3.5 text-base text-white outline-none transition placeholder:text-slate-600 focus:border-amber-300/70 focus:ring-4 focus:ring-amber-300/10" placeholder="you@example.com" />
+                </div>
+                <div>
+                  <label for="password" class="mb-2 block text-sm font-medium text-slate-200">Password</label>
+                  <input id="password" name="password" type="password" autocomplete="current-password" required class="w-full rounded-xl border border-white/10 bg-slate-950/70 px-4 py-3.5 text-base text-white outline-none transition placeholder:text-slate-600 focus:border-amber-300/70 focus:ring-4 focus:ring-amber-300/10" placeholder="Enter your password" />
+                </div>
+                <button id="loginButton" type="submit" class="flex w-full items-center justify-center gap-2 rounded-xl bg-amber-300 px-5 py-3.5 font-semibold text-slate-950 shadow-lg shadow-amber-950/20 transition hover:bg-amber-200 focus:outline-none focus:ring-4 focus:ring-amber-200/30 disabled:cursor-wait disabled:opacity-70">
+                  <span id="loginButtonText">Sign in securely</span>
+                  <svg id="loginButtonArrow" viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" /></svg>
+                </button>
+              </form>
+              <p class="mt-6 text-center text-xs leading-5 text-slate-500">Your password is sent directly to Supabase Auth over HTTPS. VikaTech will never ask for your Google password.</p>
+            </section>
+
+            <section data-screen id="consentScreen" class="hidden">
+              <div class="mb-7">
+                <p class="text-xs font-semibold uppercase tracking-[0.22em] text-amber-300">Step 2 of 2</p>
+                <h1 class="mt-2 text-2xl font-semibold tracking-tight text-white sm:text-3xl">Link your account?</h1>
+                <p class="mt-2 text-sm leading-6 text-slate-400">Review what this connection is requesting before you continue.</p>
+              </div>
+
+              <div class="rounded-2xl border border-white/10 bg-slate-950/60 p-5 sm:p-6">
+                <div class="flex items-start gap-4">
+                  <div class="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-white text-slate-900" aria-label="Google Home">
+                    <svg viewBox="0 0 48 48" class="h-7 w-7" aria-hidden="true"><path fill="#4285F4" d="M43.6 24.5c0-1.4-.1-2.8-.4-4.1H24v7.8h11a9.4 9.4 0 0 1-4.1 6.2v5h6.7c3.9-3.6 6-8.8 6-14.9Z"/><path fill="#34A853" d="M24 44c5.5 0 10.1-1.8 13.5-4.8l-6.7-5c-1.8 1.2-4 2-6.8 2-5.2 0-9.6-3.5-11.2-8.2H5.9v5.2A20 20 0 0 0 24 44Z"/><path fill="#FBBC05" d="M12.8 28a12 12 0 0 1 0-7.9v-5.2H5.9a20 20 0 0 0 0 18.3l6.9-5.2Z"/><path fill="#EA4335" d="M24 11.9c3 0 5.7 1 7.8 3.1l5.9-5.9A19.7 19.7 0 0 0 24 4 20 20 0 0 0 5.9 14.9l6.9 5.2c1.6-4.7 6-8.2 11.2-8.2Z"/></svg>
+                  </div>
+                  <div class="min-w-0 flex-1">
+                    <p class="text-xs font-medium uppercase tracking-wider text-slate-500">Requesting access</p>
+                    <h2 id="clientName" class="mt-1 break-words text-lg font-semibold text-white">Google Home</h2>
+                    <p id="signedInAs" class="mt-1 break-all text-sm text-slate-400"></p>
+                  </div>
+                  <span class="shrink-0 rounded-full border border-sky-300/20 bg-sky-300/10 px-2.5 py-1 text-xs font-medium text-sky-200">OAuth request</span>
+                </div>
+
+                <div class="my-5 border-t border-white/10"></div>
+                <h3 class="text-sm font-semibold text-slate-200">Requested permissions</h3>
+                <p class="mt-1 text-xs leading-5 text-slate-500">These are the OAuth scopes requested by the connected application.</p>
+                <ul id="scopeList" class="mt-3 space-y-2"></ul>
+
+                <div id="redirectUriBlock" class="mt-5 hidden rounded-xl bg-white/[0.04] px-3.5 py-3">
+                  <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Return destination</p>
+                  <p id="redirectUri" class="mt-1 break-all font-mono text-xs leading-5 text-slate-400"></p>
+                </div>
+              </div>
+
+              <div class="mt-6 grid gap-3 sm:grid-cols-[1fr_auto]">
+                <button id="approveButton" type="button" class="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-amber-300 px-5 py-3 font-semibold text-slate-950 transition hover:bg-amber-200 focus:outline-none focus:ring-4 focus:ring-amber-200/30 disabled:cursor-wait disabled:opacity-60">
+                  <span id="approveButtonText">Allow &amp; Link Account</span>
+                  <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" /></svg>
+                </button>
+                <button id="denyButton" type="button" class="min-h-12 rounded-xl border border-white/10 px-5 py-3 font-medium text-slate-300 transition hover:border-white/20 hover:bg-white/5 hover:text-white focus:outline-none focus:ring-4 focus:ring-white/10 disabled:cursor-wait disabled:opacity-60">Cancel</button>
+              </div>
+              <p class="mt-5 text-center text-xs leading-5 text-slate-500">You can remove this connection later from your Google Home or VikaTech account settings.</p>
+            </section>
+
+            <section data-screen id="errorScreen" class="hidden py-4 text-center">
+              <div class="mx-auto mb-5 grid h-14 w-14 place-items-center rounded-2xl bg-rose-300/10 text-rose-200" aria-hidden="true">
+                <svg viewBox="0 0 24 24" class="h-7 w-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v4m0 4h.01"/></svg>
+              </div>
+              <p class="text-xs font-semibold uppercase tracking-[0.22em] text-rose-200">Unable to continue</p>
+              <h1 id="errorTitle" class="mt-3 text-2xl font-semibold tracking-tight text-white sm:text-3xl">Account linking request unavailable</h1>
+              <p id="errorDescription" class="mx-auto mt-3 max-w-md text-sm leading-6 text-slate-400"></p>
+              <p class="mx-auto mt-4 max-w-md text-xs leading-5 text-slate-500">Return to Google Home and start account linking again to receive a fresh request.</p>
+            </section>
+          </div>
+        </div>
+
+        <footer class="mt-6 flex flex-col items-center justify-between gap-2 px-2 text-center text-xs text-slate-500 sm:flex-row sm:text-left">
+          <span>Secure account linking powered by Supabase Auth</span>
+          <span>VikaTech Lighting</span>
+        </footer>
+      </main>
+    </div>
+
+    <script>
+      (() => {
+        "use strict";
+
+        const SUPABASE_URL = "https://ojuvphlkzbxwjhqzexbt.supabase.co";
+        // Replace this placeholder with the project's public anon/publishable key.
+        // Never put a Supabase service-role or secret key in this browser page.
+        const SUPABASE_ANON_KEY = "[PASTE YOUR SUPABASE ANON PUBLIC KEY HERE]";
+        const authorizationId = new URLSearchParams(window.location.search).get("authorization_id");
+
+        const screens = [...document.querySelectorAll("[data-screen]")];
+        const globalAlert = document.getElementById("globalAlert");
+        const loginForm = document.getElementById("loginForm");
+        const loginButton = document.getElementById("loginButton");
+        const loginButtonText = document.getElementById("loginButtonText");
+        const approveButton = document.getElementById("approveButton");
+        const approveButtonText = document.getElementById("approveButtonText");
+        const denyButton = document.getElementById("denyButton");
+        let supabaseClient = null;
+
+        function showScreen(screenId) {
+          screens.forEach((screen) => screen.classList.toggle("hidden", screen.id !== screenId));
+          const activeScreen = document.getElementById(screenId);
+          activeScreen.classList.remove("screen-in");
+          void activeScreen.offsetWidth;
+          activeScreen.classList.add("screen-in");
+        }
+
+        function showAlert(message) {
+          globalAlert.textContent = message;
+          globalAlert.classList.remove("hidden");
+        }
+
+        function clearAlert() {
+          globalAlert.textContent = "";
+          globalAlert.classList.add("hidden");
+        }
+
+        function showRequestError(message, title = "Account linking request unavailable") {
+          clearAlert();
+          document.getElementById("errorTitle").textContent = title;
+          document.getElementById("errorDescription").textContent = message;
+          showScreen("errorScreen");
+        }
+
+        function friendlyAuthError(error) {
+          const message = String(error?.message || "").toLowerCase();
+          if (message.includes("invalid login credentials")) return "The email or password is incorrect. Check your details and try again.";
+          if (message.includes("email not confirmed")) return "Please confirm your email address before signing in.";
+          if (message.includes("too many requests") || message.includes("rate limit")) return "Too many attempts were made. Wait a moment, then try again.";
+          if (message.includes("network") || message.includes("fetch")) return "Could not reach the sign-in service. Check your connection and try again.";
+          return "We couldn't sign you in. Check your details and try again.";
+        }
+
+        function oauthErrorMessage(error, fallback) {
+          const message = String(error?.message || "").toLowerCase();
+          if (message.includes("expired") || message.includes("invalid") || message.includes("not found")) {
+            return "This Google Home authorization request is invalid or has expired.";
+          }
+          if (message.includes("network") || message.includes("fetch")) {
+            return "The connection was interrupted. Check your internet connection and try account linking again.";
+          }
+          return fallback;
+        }
+
+        function addScopeItem(scope) {
+          const labels = {
+            openid: "Confirm your identity",
+            email: "View your email address",
+            profile: "View basic profile information",
+            phone: "View your phone number",
+          };
+          const item = document.createElement("li");
+          item.className = "flex items-start gap-3 rounded-xl border border-white/[0.07] bg-white/[0.035] px-3.5 py-3";
+
+          const check = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+          check.setAttribute("viewBox", "0 0 20 20");
+          check.setAttribute("aria-hidden", "true");
+          check.setAttribute("class", "mt-0.5 h-4 w-4 shrink-0 text-amber-300");
+          check.innerHTML = '<path fill="currentColor" d="M7.7 13.3 4.4 10l-1.1 1.1 4.4 4.4L16.8 6.4l-1.1-1.1z"/>';
+
+          const content = document.createElement("div");
+          content.className = "min-w-0";
+          const label = document.createElement("p");
+          label.className = "text-sm font-medium text-slate-200";
+          label.textContent = labels[scope] || scope;
+          const rawScope = document.createElement("p");
+          rawScope.className = "mt-0.5 break-all font-mono text-[11px] text-slate-500";
+          rawScope.textContent = scope;
+          content.append(label, rawScope);
+          item.append(check, content);
+          document.getElementById("scopeList").append(item);
+        }
+
+        function setBusy(button, busy, labelElement, busyLabel, defaultLabel) {
+          button.disabled = busy;
+          if (labelElement) labelElement.textContent = busy ? busyLabel : defaultLabel;
+        }
+
+        async function showConsent(session) {
+          clearAlert();
+          showScreen("loadingScreen");
+          try {
+            const { data, error } = await supabaseClient.auth.oauth.getAuthorizationDetails(authorizationId);
+            if (error || !data) {
+              showRequestError(oauthErrorMessage(error, "We couldn't verify this authorization request."));
+              return;
+            }
+
+            // Supabase can return a redirect when the user has already consented.
+            if (!("authorization_id" in data)) {
+              if (typeof data.redirect_url === "string" && data.redirect_url) {
+                window.location.href = data.redirect_url;
+                return;
+              }
+              showRequestError("Supabase returned an incomplete authorization response.");
+              return;
+            }
+
+            const clientName = typeof data.client?.name === "string" && data.client.name.trim()
+              ? data.client.name.trim()
+              : "Google Home";
+            document.getElementById("clientName").textContent = clientName;
+            document.getElementById("signedInAs").textContent = session?.user?.email
+              ? `Signed in as ${session.user.email}`
+              : "Signed in to your VikaTech account";
+
+            const scopeList = document.getElementById("scopeList");
+            scopeList.replaceChildren();
+            const scopes = typeof data.scope === "string" ? data.scope.trim().split(/\s+/).filter(Boolean) : [];
+            if (scopes.length) scopes.forEach(addScopeItem);
+            else {
+              const noScopes = document.createElement("li");
+              noScopes.className = "rounded-xl border border-white/[0.07] bg-white/[0.035] px-3.5 py-3 text-sm text-slate-400";
+              noScopes.textContent = "No explicit scopes were listed in this request.";
+              scopeList.append(noScopes);
+            }
+
+            const redirectBlock = document.getElementById("redirectUriBlock");
+            const redirectUri = document.getElementById("redirectUri");
+            if (typeof data.redirect_uri === "string" && data.redirect_uri) {
+              redirectUri.textContent = data.redirect_uri;
+              redirectBlock.classList.remove("hidden");
+            } else {
+              redirectBlock.classList.add("hidden");
+              redirectUri.textContent = "";
+            }
+
+            showScreen("consentScreen");
+          } catch (error) {
+            console.error("Could not load OAuth authorization details", error);
+            showRequestError("We couldn't load this Google Home authorization request. It may have expired; start account linking again.");
+          }
+        }
+
+        loginForm.addEventListener("submit", async (event) => {
+          event.preventDefault();
+          clearAlert();
+          const email = document.getElementById("email").value.trim();
+          const password = document.getElementById("password").value;
+          if (!email || !password) {
+            showAlert("Enter your email address and password to continue.");
+            return;
+          }
+
+          setBusy(loginButton, true, loginButtonText, "Signing in…", "Sign in securely");
+          try {
+            const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
+            if (error || !data.session) {
+              showAlert(error ? friendlyAuthError(error) : "We couldn't start your sign-in. Please try again.");
+              return;
+            }
+            await showConsent(data.session);
+          } catch (error) {
+            console.error("Sign-in request failed", error);
+            showAlert(friendlyAuthError(error));
+          } finally {
+            setBusy(loginButton, false, loginButtonText, "Signing in…", "Sign in securely");
+          }
+        });
+
+        approveButton.addEventListener("click", async () => {
+          clearAlert();
+          approveButton.disabled = true;
+          denyButton.disabled = true;
+          approveButtonText.textContent = "Linking account…";
+          let redirecting = false;
+          try {
+            const { data, error } = await supabaseClient.auth.oauth.approveAuthorization(authorizationId);
+            if (error) {
+              if (String(error.message || "").toLowerCase().includes("expired")) {
+                showRequestError("This Google Home authorization request has expired. Start account linking again.");
+                return;
+              }
+              showAlert(oauthErrorMessage(error, "We couldn't approve this request. Please try again."));
+              return;
+            }
+            if (typeof data?.redirect_url !== "string" || !data.redirect_url) {
+              showAlert("Supabase approved the request but did not provide a return link. Please restart account linking.");
+              return;
+            }
+            redirecting = true;
+            window.location.href = data.redirect_url;
+          } catch (error) {
+            console.error("OAuth approval failed", error);
+            showAlert(oauthErrorMessage(error, "We couldn't approve this request. Please try again."));
+          } finally {
+            if (!redirecting) {
+              approveButton.disabled = false;
+              denyButton.disabled = false;
+              approveButtonText.textContent = "Allow & Link Account";
+            }
+          }
+        });
+
+        denyButton.addEventListener("click", async () => {
+          clearAlert();
+          approveButton.disabled = true;
+          denyButton.disabled = true;
+          denyButton.textContent = "Cancelling…";
+          let redirecting = false;
+          try {
+            const { data, error } = await supabaseClient.auth.oauth.denyAuthorization(authorizationId);
+            if (error) {
+              if (String(error.message || "").toLowerCase().includes("expired")) {
+                showRequestError("This Google Home authorization request has expired. Start account linking again.");
+                return;
+              }
+              showAlert(oauthErrorMessage(error, "We couldn't cancel this request. Please try again."));
+              return;
+            }
+            if (typeof data?.redirect_url !== "string" || !data.redirect_url) {
+              showAlert("Supabase cancelled the request but did not provide a return link. Please restart account linking.");
+              return;
+            }
+            redirecting = true;
+            window.location.href = data.redirect_url;
+          } catch (error) {
+            console.error("OAuth denial failed", error);
+            showAlert(oauthErrorMessage(error, "We couldn't cancel this request. Please try again."));
+          } finally {
+            if (!redirecting) {
+              denyButton.textContent = "Cancel";
+              approveButton.disabled = false;
+              denyButton.disabled = false;
+            }
+          }
+        });
+
+        async function initialize() {
+          if (!authorizationId) {
+            showScreen("missingScreen");
+            return;
+          }
+          if (SUPABASE_ANON_KEY.includes("PASTE YOUR SUPABASE ANON PUBLIC KEY HERE")) {
+            showRequestError("Add your Supabase anon public or publishable key in this file before deploying it.", "Finish Supabase setup");
+            return;
+          }
+          if (!window.supabase?.createClient) {
+            showRequestError("The Supabase JavaScript library did not load. Refresh this page or try again later.", "Sign-in service unavailable");
+            return;
+          }
+
+          supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+          try {
+            const { data, error } = await supabaseClient.auth.getSession();
+            if (error) {
+              showRequestError("We couldn't check your VikaTech sign-in. Refresh the page and try again.", "Sign-in check failed");
+              return;
+            }
+            if (data.session) await showConsent(data.session);
+            else showScreen("loginScreen");
+          } catch (error) {
+            console.error("Could not initialize Supabase session", error);
+            showRequestError("We couldn't reach the sign-in service. Check your connection and refresh the page.", "Sign-in service unavailable");
+          }
+        }
+
+        initialize();
+      })();
+    </script>
+  </body>
+</html>

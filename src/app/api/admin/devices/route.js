@@ -32,23 +32,9 @@ export async function GET(request) {
       headers: { 'Cache-Control': 'no-store' },
     });
   }
-  const [usersResult, commandsResult] = await Promise.all([
-    auth.admin.auth.admin.listUsers({ perPage: 1000 }),
-    auth.admin.from('device_commands')
-      .select('id, board_id, command_type, status, requested_at, accepted_at, completed_at, expires_at, last_error')
-      .in('board_id', boardIds)
-      .order('requested_at', { ascending: false })
-      .limit(1000),
-  ]);
-  const usersData = usersResult.data;
-  const usersError = usersResult.error;
+  const { data: usersData, error: usersError } = await auth.admin.auth.admin.listUsers({ perPage: 1000 });
   if (usersError) return NextResponse.json({ error: 'Could not resolve device owners' }, { status: 503 });
-  if (commandsResult.error) return NextResponse.json({ error: commandsResult.error.message }, { status: 503 });
   const emailById = new Map((usersData?.users || []).map((user) => [user.id, user.email || 'Unknown user']));
-  const latestCommandByBoard = new Map();
-  for (const command of commandsResult.data || []) {
-    if (!latestCommandByBoard.has(command.board_id)) latestCommandByBoard.set(command.board_id, command);
-  }
 
   const result = (boards || []).map((board) => {
     const config = Array.isArray(board.device_runtime_configs)
@@ -69,7 +55,6 @@ export async function GET(request) {
       devices: (board.devices || []).slice().sort((a, b) => a.relay_index - b.relay_index),
       provisioned: Boolean(config?.first_seen_at && config?.device_token_hash && !config?.revoked_at),
       credentialRevoked: Boolean(config?.revoked_at),
-      latestCommand: latestCommandByBoard.get(board.id) || null,
       config: config ? {
         version: config.config_version,
         appliedVersion: config.applied_config_version,

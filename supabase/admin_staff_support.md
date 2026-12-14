@@ -18,7 +18,7 @@ Run the following in the **VikaTech application Supabase project** SQL Editor, w
 | Change orders and account approvals | Yes | No |
 | Hardware provisioning and controls | Yes | No |
 | MQTT controls and logs | Yes | No |
-| Monitoring and voice-plan settings | Yes | No |
+| Voice-plan settings | Yes | No |
 | Admin team and feature requests | Full control | Own access and requests |
 | Manage staff access | Yes | No; cannot be delegated |
 

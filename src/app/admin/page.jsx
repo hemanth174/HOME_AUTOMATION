@@ -6,7 +6,6 @@ import { supabase } from "@/lib/supabase";
 import { ADMIN_EMAILS, INITIAL_SUB_ADMIN_EMAILS } from "@/lib/admin";
 import { CATEGORY_LABELS, STAGES } from "@/lib/orderCategories";
 import {
-  Activity,
   ArrowLeft,
   Cpu,
   Inbox,
@@ -27,7 +26,6 @@ import AdminOrderPipeline from "./AdminOrderPipeline";
 import AdminOrderDrawer from "./AdminOrderDrawer";
 import AdminVoiceSubscription from "./AdminVoiceSubscription";
 import AdminSoftwarePlans from "./AdminSoftwarePlans";
-import AdminMonitoring from "./monitoring/AdminMonitoring";
 import AdminMqttServer from "./AdminMqttServer";
 import AdminStaff from "./AdminStaff";
 import AdminOrderSummary from "./AdminOrderSummary";
@@ -48,7 +46,7 @@ const stageColors = {
 };
 
 const ADMIN_TAB_COOKIE = "vikatech_admin_tab";
-const ADMIN_TABS = ["orders", "support", "staff", "users", "hardware", "subscriptions", "software-plans", "monitoring", "mqtt-server", "meetings"];
+const ADMIN_TABS = ["orders", "support", "staff", "users", "hardware", "subscriptions", "software-plans", "mqtt-server", "meetings"];
 
 function isValidMeetingUrl(value, meetingId) {
   try {
@@ -220,7 +218,7 @@ export default function AdminPage() {
 
   useEffect(() => {
     if (!adminRole) return;
-    const feature = { orders: 'orders_view', support: 'support', meetings: 'meetings', users: 'approvals', hardware: 'hardware', subscriptions: 'voice_plans', 'software-plans': 'software_plans', monitoring: 'monitoring', 'mqtt-server': 'mqtt' }[tab];
+    const feature = { orders: 'orders_view', support: 'support', meetings: 'meetings', users: 'approvals', hardware: 'hardware', subscriptions: 'voice_plans', 'software-plans': 'software_plans', 'mqtt-server': 'mqtt' }[tab];
     if (feature && !hasAdminPermission(adminRole, adminPermissions, feature)) setTab('staff');
   }, [adminRole, adminPermissions, tab]);
 
@@ -406,17 +404,8 @@ export default function AdminPage() {
   return (
     <main className="min-h-screen bg-background pb-24 text-text selection:bg-accent/20 lg:pb-0 lg:pl-[17.5rem]">
       {/* Admin title stays in the header; actions live in the sidebar. */}
-      <header className="sticky top-0 z-40 border-b border-border bg-background/95 backdrop-blur-md shadow-sm transition-all">
-        <div className="mx-auto max-w-[1440px] px-3 py-3 sm:px-6 sm:py-3.5 lg:px-10">
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="flex h-2 w-2 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.8)] animate-pulse" />
-              <span className="text-[10px] font-black uppercase tracking-[.22em] text-accent">Operations Console</span>
-              <span className={`rounded-full border px-2 py-0.5 text-[10px] font-black ${isMainAdmin ? 'border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-300' : 'border-sky-500/30 bg-sky-500/10 text-sky-600 dark:text-sky-300'}`}>{isMainAdmin ? 'Main admin' : 'Sub admin'}</span>
-            </div>
-            <h1 className="mt-0.5 truncate text-xl font-black tracking-tight sm:text-2xl lg:text-3xl">Admin Command Center</h1>
-          </div>
-        </div>
+      <header>
+        
 
         {/* Responsive Tab Bar with High-Contrast Pill Styling (Always visible on scroll, compact width) */}
         <div className="hidden mx-auto max-w-[1440px] px-3 pb-2.5 sm:px-6 lg:px-10">
@@ -496,19 +485,6 @@ export default function AdminPage() {
               <span>MQTT Server</span>
             </button>}
 
-            {can('monitoring') && <button
-              type="button"
-              onClick={() => setTab("monitoring")}
-              className={`inline-flex shrink-0 items-center gap-2 rounded-xl px-4 py-2 text-xs transition-all ${
-                tab === "monitoring"
-                  ? "bg-card text-text border border-border shadow-sm font-black"
-                  : "text-text-muted hover:text-text hover:bg-card/40 font-bold"
-              }`}
-            >
-              <Activity size={15} className={tab === "monitoring" ? "text-amber-500" : "text-text-muted"} />
-              <span>Monitoring</span>
-            </button>}
-
             {can('voice_plans') && <button
               type="button"
               onClick={() => setTab("subscriptions")}
@@ -555,8 +531,6 @@ export default function AdminPage() {
           <AdminOrderSummary orders={orders} />
         ) : tab === "mqtt-server" && can('mqtt') ? (
           <AdminMqttServer accessToken={accessToken} adminEmail={user?.email || ""} />
-        ) : tab === "monitoring" && can('monitoring') ? (
-          <AdminMonitoring accessToken={accessToken} />
         ) : tab === "hardware" && can('hardware') ? (
           <DeviceFleet />
         ) : tab === "users" && can('approvals') ? (
@@ -592,7 +566,7 @@ export default function AdminPage() {
         ) : <AdminStaff accessToken={accessToken} role={adminRole} onRefreshAccess={() => load(true)} />}
 
         {/* Operational Telemetry Cards */}
-        {can('orders_manage') && !['hardware', 'subscriptions', 'software-plans', 'monitoring', 'mqtt-server', 'support', 'staff', 'meetings'].includes(tab) && (
+        {can('orders_manage') && !['hardware', 'subscriptions', 'software-plans', 'mqtt-server', 'support', 'staff', 'meetings'].includes(tab) && (
           <section className="mt-8 grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="flex items-start gap-3 rounded-2xl border border-border bg-card/60 p-4 backdrop-blur-sm sm:p-5">
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-accent/20 bg-accent/10 text-accent">

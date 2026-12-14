@@ -4,8 +4,6 @@ function getMqttSupabaseUrl() {
   return (
     process.env.MQTT_SUPABASE_URL ||
     process.env.ESP32_DISCOVERY_SUPABASE_URL ||
-    process.env.SUPABASE_MONITORING_MQTT_URL ||
-    process.env.SUPABASE_MONITORING_MQTT_REF ||
     process.env.NEXT_PUBLIC_MQTT_SUPABASE_URL ||
     ''
   ).trim();
@@ -15,7 +13,6 @@ function getMqttSupabaseKey() {
   return (
     process.env.MQTT_SUPABASE_SERVICE_ROLE_KEY ||
     process.env.MQTT_SUPABASE_SECRET_KEY ||
-    process.env.SUPABASE_MONITORING_MQTT_SECRET_KEY ||
     ''
   ).trim();
 }

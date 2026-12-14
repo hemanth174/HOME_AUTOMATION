@@ -2,7 +2,7 @@
 
 import AppSelect from '@/components/AppSelect';
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Check, Clock3, ExternalLink, Play, Radio, RefreshCw, Server, Square, X } from "lucide-react";
+import { Check, Clock3, ExternalLink, LoaderCircle, Play, Radio, RefreshCw, Server, Square, X } from "lucide-react";
 import { showAdminToast } from '@/lib/adminToast';
 
 function localTime(value) {
@@ -29,6 +29,7 @@ export default function AdminMqttServer({ accessToken = "", adminEmail = "" }) {
   const [scheduleTime, setScheduleTime] = useState(() => { const now = new Date(); return `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`; });
   const [busy, setBusy] = useState("");
   const [refreshing, setRefreshing] = useState(false);
+  const [schedulesLoading, setSchedulesLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
 
   const headers = useMemo(() => ({ Authorization: `Bearer ${accessToken}` }), [accessToken]);
@@ -51,7 +52,11 @@ export default function AdminMqttServer({ accessToken = "", adminEmail = "" }) {
   }, [accessToken, headers]);
 
   const loadSchedules = useCallback(async (quiet = false) => {
-    if (!accessToken) return;
+    if (!accessToken) {
+      setSchedulesLoading(false);
+      return;
+    }
+    if (!quiet) setSchedulesLoading(true);
     try {
       const response = await fetch("/api/admin/mqtt-schedules", { headers, cache: "no-store" });
       const data = await response.json();
@@ -59,6 +64,8 @@ export default function AdminMqttServer({ accessToken = "", adminEmail = "" }) {
       setSchedules(data.schedules || []);
     } catch (loadError) {
       if (!quiet) showAdminToast(loadError.message || "Could not load scheduled starts.", 'error');
+    } finally {
+      if (!quiet) setSchedulesLoading(false);
     }
   }, [accessToken, headers]);
 
@@ -173,7 +180,12 @@ export default function AdminMqttServer({ accessToken = "", adminEmail = "" }) {
       </div>
 
 
-      {!snapshot?.configured ? (
+      {!snapshot && refreshing ? (
+        <div role="status" className="flex min-h-40 flex-col items-center justify-center gap-3 rounded-2xl border border-border bg-card p-6 text-center text-sm font-semibold text-text-muted">
+          <LoaderCircle size={26} className="animate-spin text-accent" />
+          <span>Loading MQTT server status…</span>
+        </div>
+      ) : !snapshot?.configured ? (
         <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-5 text-sm font-semibold text-text">
           <p>{loadError || "Configure the MQTT discovery project credentials on the VikaTech server, then reload this page."}</p>
           <p className="mt-2 text-xs font-medium text-text-muted">After changing <code className="rounded bg-background px-1.5 py-0.5">.env.local</code>, stop and restart the Next.js server. Environment variables are read only when the server starts.</p>
@@ -214,9 +226,9 @@ export default function AdminMqttServer({ accessToken = "", adminEmail = "" }) {
               <h3 className="text-sm font-black text-text">Start or stop the server</h3>
               <p className="mt-1 text-xs leading-5 text-text-muted">Starting your own laptop and stopping your own server happen immediately. Actions targeting the other admin’s laptop wait for that owner.</p>
               <div className="mt-4 grid gap-2">
-                <button type="button" onClick={() => void act("start", "hemanth")} disabled={Boolean(busy) || activeLease || Boolean(state?.desired_run) || Boolean(pendingDirectRequest) || !snapshot?.configured} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-accent px-4 text-xs font-black text-[var(--btn-text)] shadow-sm hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50"><Play size={14} />{busy === "start-hemanth" ? "Starting…" : currentAdminOwner === "hemanth" ? "Start my MQTT server" : "Request start on Hemanth’s laptop"}</button>
-                <button type="button" onClick={() => void act("start", "lrv")} disabled={Boolean(busy) || activeLease || Boolean(state?.desired_run) || Boolean(pendingDirectRequest) || !snapshot?.configured} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-border bg-background px-4 text-xs font-black text-text hover:border-accent/60 disabled:cursor-not-allowed disabled:opacity-50"><Play size={14} />{busy === "start-lrv" ? "Starting…" : currentAdminOwner === "lrv" ? "Start my MQTT server" : "Request start on LRV’s laptop"}</button>
-                <button type="button" onClick={() => void act("stop")} disabled={Boolean(busy) || (!currentAdminOwnsServer && Boolean(pendingStopRequest)) || (!activeLease && !state?.desired_run)} className="mt-1 inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-red-500/30 bg-red-500/5 px-4 text-xs font-black text-red-600 hover:bg-red-500/10 disabled:cursor-not-allowed disabled:opacity-50 dark:text-red-300"><Square size={13} />{busy === "stop" ? "Stopping…" : currentAdminOwnsServer ? "Stop my MQTT server" : pendingStopRequest ? "Stop approval pending" : "Request server stop"}</button>
+                <button type="button" onClick={() => void act("start", "hemanth")} disabled={Boolean(busy) || activeLease || Boolean(state?.desired_run) || Boolean(pendingDirectRequest) || !snapshot?.configured} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-accent px-4 text-xs font-black text-[var(--btn-text)] shadow-sm hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50">{busy === "start-hemanth" ? <LoaderCircle size={14} className="animate-spin" /> : <Play size={14} />}{busy === "start-hemanth" ? "Starting…" : currentAdminOwner === "hemanth" ? "Start my MQTT server" : "Request start on Hemanth’s laptop"}</button>
+                <button type="button" onClick={() => void act("start", "lrv")} disabled={Boolean(busy) || activeLease || Boolean(state?.desired_run) || Boolean(pendingDirectRequest) || !snapshot?.configured} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-border bg-background px-4 text-xs font-black text-text hover:border-accent/60 disabled:cursor-not-allowed disabled:opacity-50">{busy === "start-lrv" ? <LoaderCircle size={14} className="animate-spin" /> : <Play size={14} />}{busy === "start-lrv" ? "Starting…" : currentAdminOwner === "lrv" ? "Start my MQTT server" : "Request start on LRV’s laptop"}</button>
+                <button type="button" onClick={() => void act("stop")} disabled={Boolean(busy) || (!currentAdminOwnsServer && Boolean(pendingStopRequest)) || (!activeLease && !state?.desired_run)} className="mt-1 inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-red-500/30 bg-red-500/5 px-4 text-xs font-black text-red-600 hover:bg-red-500/10 disabled:cursor-not-allowed disabled:opacity-50 dark:text-red-300">{busy === "stop" ? <LoaderCircle size={14} className="animate-spin" /> : <Square size={13} />}{busy === "stop" ? "Stopping…" : currentAdminOwnsServer ? "Stop my MQTT server" : pendingStopRequest ? "Stop approval pending" : "Request server stop"}</button>
               </div>
               <p className="mt-4 flex items-start gap-2 text-[10px] font-medium leading-4 text-text-muted"><Clock3 size={13} className="mt-0.5 shrink-0" />The owner renews its lease every few seconds. If that laptop or its internet connection fails, the other controller waits for the lease to expire before taking over.</p>
             </div>
@@ -233,7 +245,7 @@ export default function AdminMqttServer({ accessToken = "", adminEmail = "" }) {
             {requests.length ? <div className="mt-3 grid gap-2">{requests.map((request) => {
               const isOwn = (request.requested_by || '').toLowerCase() === (adminEmail || '').toLowerCase();
               const label = request.schedule_id ? `Scheduled ${request.action}` : `Immediate ${request.action}`;
-              return <div key={request.id} className="flex flex-col gap-3 rounded-xl border border-border bg-card p-3 sm:flex-row sm:items-center sm:justify-between"><div className="min-w-0"><p className="text-xs font-black text-text">{label}{request.owner_name ? ` · ${request.owner_name === 'lrv' ? 'LRV’s laptop' : 'Hemanth’s laptop'}` : ''}</p><p className="mt-1 break-words text-[10px] font-semibold text-text-muted">Requested by {request.requested_by}{request.scheduled_at ? ` · ${localTime(request.scheduled_at)}` : ''}</p><p className="mt-1 text-[10px] font-bold text-amber-600 dark:text-amber-300">{isOwn ? 'Waiting for the other admin' : 'Your approval is required'}</p></div><div className="flex shrink-0 gap-2"><button type="button" onClick={() => void reviewRequest(request.id, 'reject')} disabled={isOwn || Boolean(busy)} className="inline-flex min-h-9 items-center justify-center gap-1 rounded-lg border border-red-500/30 px-3 text-[10px] font-black text-red-600 disabled:cursor-not-allowed disabled:opacity-40 dark:text-red-300">{busy === `reject-${request.id}` ? 'Rejecting…' : <><X size={12} /> Reject</>}</button><button type="button" onClick={() => void reviewRequest(request.id, 'approve')} disabled={isOwn || Boolean(busy)} className="inline-flex min-h-9 items-center justify-center gap-1 rounded-lg bg-accent px-3 text-[10px] font-black text-[var(--btn-text)] disabled:cursor-not-allowed disabled:opacity-40">{busy === `approve-${request.id}` ? 'Approving…' : <><Check size={12} /> Approve</>}</button></div></div>;
+              return <div key={request.id} className="flex flex-col gap-3 rounded-xl border border-border bg-card p-3 sm:flex-row sm:items-center sm:justify-between"><div className="min-w-0"><p className="text-xs font-black text-text">{label}{request.owner_name ? ` · ${request.owner_name === 'lrv' ? 'LRV’s laptop' : 'Hemanth’s laptop'}` : ''}</p><p className="mt-1 break-words text-[10px] font-semibold text-text-muted">Requested by {request.requested_by}{request.scheduled_at ? ` · ${localTime(request.scheduled_at)}` : ''}</p><p className="mt-1 text-[10px] font-bold text-amber-600 dark:text-amber-300">{isOwn ? 'Waiting for the other admin' : 'Your approval is required'}</p></div><div className="flex shrink-0 gap-2"><button type="button" onClick={() => void reviewRequest(request.id, 'reject')} disabled={isOwn || Boolean(busy)} className="inline-flex min-h-9 items-center justify-center gap-1 rounded-lg border border-red-500/30 px-3 text-[10px] font-black text-red-600 disabled:cursor-not-allowed disabled:opacity-40 dark:text-red-300">{busy === `reject-${request.id}` ? <><LoaderCircle size={12} className="animate-spin" /> Rejecting…</> : <><X size={12} /> Reject</>}</button><button type="button" onClick={() => void reviewRequest(request.id, 'approve')} disabled={isOwn || Boolean(busy)} className="inline-flex min-h-9 items-center justify-center gap-1 rounded-lg bg-accent px-3 text-[10px] font-black text-[var(--btn-text)] disabled:cursor-not-allowed disabled:opacity-40">{busy === `approve-${request.id}` ? <><LoaderCircle size={12} className="animate-spin" /> Approving…</> : <><Check size={12} /> Approve</>}</button></div></div>;
             })}</div> : <p className="mt-3 rounded-xl border border-border bg-card p-3 text-xs font-semibold text-text-muted">No action is waiting for approval.</p>}
           </section>
 
@@ -248,13 +260,13 @@ export default function AdminMqttServer({ accessToken = "", adminEmail = "" }) {
                 <div><label className="block text-[10px] font-black uppercase tracking-wider text-text-muted" htmlFor="mqtt-schedule-date">Date</label><input id="mqtt-schedule-date" type="date" value={scheduleDate} onChange={(event) => setScheduleDate(event.target.value)} required className="admin-date-input mt-1.5 min-h-10 w-full rounded-xl border border-border bg-background px-3 text-xs font-bold text-text outline-none focus:border-accent" /></div>
                 <div><label className="block text-[10px] font-black uppercase tracking-wider text-text-muted" htmlFor="mqtt-schedule-time">Time</label><input id="mqtt-schedule-time" type="time" value={scheduleTime} onChange={(event) => setScheduleTime(event.target.value)} required className="admin-time-input mt-1.5 min-h-10 w-full rounded-xl border border-border bg-background px-3 text-xs font-bold text-text outline-none focus:border-accent" /></div>
               </div>
-              <button type="submit" disabled={Boolean(busy)} className="mt-4 inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl border border-accent/40 bg-accent/10 px-4 text-xs font-black text-accent hover:bg-accent/15 disabled:opacity-50"><Clock3 size={14} />{busy === "schedule" ? "Saving…" : `Save scheduled ${scheduleAction}`}</button>
+              <button type="submit" disabled={Boolean(busy)} className="mt-4 inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl border border-accent/40 bg-accent/10 px-4 text-xs font-black text-accent hover:bg-accent/15 disabled:opacity-50">{busy === "schedule" ? <LoaderCircle size={14} className="animate-spin" /> : <Clock3 size={14} />}{busy === "schedule" ? "Saving…" : `Save scheduled ${scheduleAction}`}</button>
               <p className="mt-3 text-[10px] font-medium leading-4 text-text-muted">If the required controller is offline when the time arrives, the schedule is marked missed and does not run later.</p>
             </form>
             <div className="rounded-2xl border border-border bg-card p-4 sm:p-5">
                 <h3 className="text-sm font-black text-text">Scheduled actions</h3>
               <div className="mt-3 divide-y divide-border">
-                {schedules.length ? schedules.map((item) => <div key={item.id} className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"><div className="min-w-0"><p className="text-xs font-bold text-text">{item.action === "stop" ? "Stop MQTT server" : `Start on ${item.owner_name === "lrv" ? "LRV’s laptop" : "Hemanth’s laptop"}`} <span className="font-medium text-text-muted">· {localTime(item.scheduled_at)}</span></p><p className={`mt-1 text-[10px] font-black uppercase tracking-wider ${item.status === "pending_approval" ? "text-amber-600 dark:text-amber-300" : "text-text-muted"}`}>{item.status.replaceAll("_", " ")}</p></div>{["pending", "pending_approval"].includes(item.status) && <button type="button" onClick={() => void cancelSchedule(item.id)} disabled={Boolean(busy)} className="min-h-8 rounded-lg border border-border px-3 text-[10px] font-black text-text hover:border-red-400/50 hover:text-red-500 disabled:opacity-50">{busy === `cancel-${item.id}` ? "Cancelling…" : "Cancel"}</button>}</div>) : <p className="py-7 text-center text-xs font-semibold text-text-muted">No scheduled actions yet.</p>}
+                {schedulesLoading ? <p role="status" className="inline-flex w-full items-center justify-center gap-2 py-7 text-center text-xs font-semibold text-text-muted"><LoaderCircle size={14} className="animate-spin" /> Loading scheduled actions…</p> : schedules.length ? schedules.map((item) => <div key={item.id} className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"><div className="min-w-0"><p className="text-xs font-bold text-text">{item.action === "stop" ? "Stop MQTT server" : `Start on ${item.owner_name === "lrv" ? "LRV’s laptop" : "Hemanth’s laptop"}`} <span className="font-medium text-text-muted">· {localTime(item.scheduled_at)}</span></p><p className={`mt-1 text-[10px] font-black uppercase tracking-wider ${item.status === "pending_approval" ? "text-amber-600 dark:text-amber-300" : "text-text-muted"}`}>{item.status.replaceAll("_", " ")}</p></div>{["pending", "pending_approval"].includes(item.status) && <button type="button" onClick={() => void cancelSchedule(item.id)} disabled={Boolean(busy)} className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-border px-3 text-[10px] font-black text-text hover:border-red-400/50 hover:text-red-500 disabled:opacity-50">{busy === `cancel-${item.id}` ? <><LoaderCircle size={12} className="animate-spin" /> Cancelling…</> : "Cancel"}</button>}</div>) : <p className="py-7 text-center text-xs font-semibold text-text-muted">No scheduled actions yet.</p>}
               </div>
             </div>
           </section>

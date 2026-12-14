@@ -1,0 +1,6 @@
+{
+  "python.defaultInterpreterPath": "C:\\Users\\Hemanth Atthuluri\\anaconda3\\python.exe",
+  "gerber_x3_x2_format_support.pygerberSearchMode": "environment",
+  "gerber_x3_x2_format_support.renderDpi": 300,
+  "gerber_x3_x2_format_support.layerStyle": "silk"
+}

@@ -1,13 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Download, LoaderCircle, Power, ShieldAlert, X } from "lucide-react";
+import { Download, LoaderCircle, ShieldAlert, X } from "lucide-react";
 import { createPortal } from "react-dom";
 
 function actionIcon(kind) {
-  if (kind === "firmware") return Download;
   if (kind === "revoke") return ShieldAlert;
-  return Power;
+  return Download;
 }
 
 export default function AdminConfirmDrawer({ confirmation, busy, onCancel, onConfirm }) {
@@ -103,11 +102,11 @@ export default function AdminConfirmDrawer({ confirmation, busy, onCancel, onCon
 
           <header className="flex items-start justify-between gap-3 border-b border-border p-4 sm:p-5">
             <div className="flex min-w-0 items-start gap-3">
-              <div className={"flex h-11 w-11 shrink-0 items-center justify-center rounded-xl " + (danger ? "bg-red-400/10 text-red-500" : "bg-accent/10 text-accent")}>
+              <div className={"flex h-11 w-11 shrink-0 items-center justify-center rounded-xl " + (danger ? "bg-rose-500/15 text-rose-600 dark:text-rose-400" : "bg-sky-500/15 text-sky-600 dark:text-sky-400")}>
                 <Icon size={20} />
               </div>
               <div className="min-w-0">
-                <p className="text-[10px] font-black uppercase tracking-[.18em] text-accent">Confirm action</p>
+                <p className={"text-[10px] font-black uppercase tracking-[.18em] " + (danger ? "text-rose-600 dark:text-rose-400" : "text-sky-600 dark:text-sky-400")}>Confirm action</p>
                 <h2 id="admin-confirm-title" className="mt-1 break-words text-lg font-black">{confirmation.title}</h2>
                 <p className="mt-1 break-words text-xs font-semibold text-text-muted">{confirmation.deviceName}</p>
               </div>
@@ -144,7 +143,7 @@ export default function AdminConfirmDrawer({ confirmation, busy, onCancel, onCon
               type="button"
               onClick={onConfirm}
               disabled={busy}
-              className={"inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-xs font-black text-[var(--btn-text)] disabled:opacity-50 " + (danger ? "bg-red-500 hover:brightness-105" : "bg-accent hover:brightness-105")}
+              className={"inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-xs font-black text-white shadow-sm disabled:opacity-50 " + (danger ? "bg-rose-600 hover:bg-rose-700" : "bg-sky-600 hover:bg-sky-700")}
             >
               {busy ? <LoaderCircle size={15} className="animate-spin" /> : null}
               {busy ? "Working…" : confirmation.confirmLabel}
