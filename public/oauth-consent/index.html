@@ -689,6 +689,7 @@
             const { data, error } =
               await supabaseClient.auth.oauth.approveAuthorization(
                 authorizationId,
+                { skipBrowserRedirect: true },
               );
             if (error) {
               if (
@@ -744,6 +745,7 @@
             const { data, error } =
               await supabaseClient.auth.oauth.denyAuthorization(
                 authorizationId,
+                { skipBrowserRedirect: true },
               );
             if (error) {
               if (
