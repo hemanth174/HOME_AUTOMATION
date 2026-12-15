@@ -41,6 +41,10 @@ export default function PrivacyPolicyContent() {
       badge="Legal"
       title="Privacy Policy"
       subtitle="How VikaTech handles account, device, and Google Home linking information."
+      showSubscription={false}
+      footerName="VikaTech"
+      footerTagline="Smart home automation."
+      footerCopyright="All rights reserved."
     >
       <div className="max-w-3xl mx-auto flex flex-col gap-4">
         {sections.map((sec, index) => (
@@ -56,4 +60,3 @@ export default function PrivacyPolicyContent() {
     </InfoPageShell>
   );
 }
-
