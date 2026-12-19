@@ -23,7 +23,7 @@ const sections = [
   },
   {
     title: '6. Policy updates',
-    description: 'We may update this policy when VikaTech features or data practices change. The current policy is available on this page.'
+    description: 'We may update this policy when VikaTech features or data practices change. The latest version will be published on this page with its updated date.'
   }
 ];
 
