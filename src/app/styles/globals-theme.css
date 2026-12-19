@@ -246,6 +246,15 @@ html[data-theme="dark"] {
    with ThemeToggle between the light and deep-forest dark variants. */
 html[data-theme="light"] body.pg-shell {
     --bg: #F5F7F5;
+    --sidebar-active-bg: #09090B;
+    --sidebar-active-text: #FFFFFF;
+    --app-page-card: #111113;
+    --app-page-card-alt: #18181B;
+    --app-page-border: #27272A;
+    --app-page-muted: #A1A1AA;
+    --app-page-accent-bg: rgba(255, 255, 255, 0.06);
+    --app-page-accent-soft: rgba(255, 255, 255, 0.12);
+    --app-page-accent-ghost: rgba(255, 255, 255, 0.04);
     --bg-card: #FFFFFF;
     --bg-card-alt: #EDF2ED;
     --bg-input: #FFFFFF;
@@ -278,6 +287,15 @@ html[data-theme="light"] body.pg-shell {
    the two designed themes instead of breaking the layout. */
 html[data-theme="dark"] body.pg-shell {
     --bg: #09090B;
+    --sidebar-active-bg: #FFFFFF;
+    --sidebar-active-text: #09090B;
+    --app-page-card: #F4F4F5;
+    --app-page-card-alt: #E4E4E7;
+    --app-page-border: #D4D4D8;
+    --app-page-muted: #52525B;
+    --app-page-accent-bg: rgba(9, 9, 11, 0.06);
+    --app-page-accent-soft: rgba(9, 9, 11, 0.12);
+    --app-page-accent-ghost: rgba(9, 9, 11, 0.04);
     --bg-card: #18181B;
     --bg-card-alt: #27272A;
     --bg-input: #18181B;

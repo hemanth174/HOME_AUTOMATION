@@ -9,7 +9,6 @@ export default function sitemap() {
     "/contact-sales",
     "/partner-program",
     "/privacy-policy",
-    "/terms",
     "/terms-of-service",
   ];
 

@@ -90,7 +90,7 @@ export default function EnergyPanel({ dailyRows }) {
 
       {!hasData ? (
         <div className="flex flex-col items-center justify-center text-center py-10 gap-2">
-          <span className="w-10 h-10 rounded-xl bg-(--pg-faint) text-(--pg-brand) flex items-center justify-center">
+          <span className="w-10 h-10 rounded-xl bg-(--pg-faint) text-(--pg-brand) flex items-center justify-center lg:bg-(--app-page-accent-bg) lg:text-(--sidebar-active-text)">
             <Zap size={18} strokeWidth={2.5} />
           </span>
           <p className="text-sm font-bold text-(--pg-ink)">No energy history yet</p>

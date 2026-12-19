@@ -2,45 +2,25 @@
  * VikaTech Lighting Google Home Cloud-to-cloud fulfillment webhook.
  *
  * Deploy from the repository root with:
- *   supabase functions deploy smarthome --no-verify-jwt
+ *   supabase functions deploy smarthome --project-ref ojuvphlkzbxwjhqzexbt --no-verify-jwt
  *
  * `--no-verify-jwt` is required because Google forwards the user's linked
  * Supabase OAuth access token. The function still validates that token below
  * with `supabase.auth.getUser(token)` before accessing any device rows.
- * Configure SUPABASE_URL and SUPABASE_ANON_KEY as function secrets (the URL
- * and anon key are normally injected by Supabase). Device queries use the
+ * Configure SUPABASE_URL, SUPABASE_ANON_KEY, and SUPABASE_SERVICE_ROLE_KEY as
+ * function secrets (Supabase normally injects them). Device queries use the
  * user's access token and are additionally filtered by the verified user ID.
  *
- * For a new project, the base table and row-level security policies can be
- * created in the Supabase SQL editor with:
- *
- *   create table public.devices (
- *     id uuid primary key default gen_random_uuid(),
- *     user_id uuid not null references auth.users(id) on delete cascade,
- *     name text not null,
- *     type text not null default 'action.devices.types.LIGHT',
- *     is_on boolean not null default false,
- *     brightness integer not null default 0 check (brightness between 0 and 100),
- *     online boolean not null default false
- *   );
- *
- *   alter table public.devices enable row level security;
- *   grant select, update on public.devices to authenticated;
- *   create policy "Users can read their own devices" on public.devices
- *     for select to authenticated using ((select auth.uid()) = user_id);
- *   create policy "Users can update their own devices" on public.devices
- *     for update to authenticated
- *     using ((select auth.uid()) = user_id)
- *     with check ((select auth.uid()) = user_id);
- *
- * If `public.devices` already exists, do not recreate it; verify that its
- * columns and owner-scoped RLS policies match the contract above.
+ * Uses the existing public.devices and public.boards schema. Changing is_on
+ * follows the existing devices_mqtt_dispatch trigger to the MQTT gateway.
+ * Verify the trigger and user-scoped devices/boards RLS policies are installed.
  */
 
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SUPABASE_ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
+const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 
 const INTENTS = {
   sync: "action.devices.SYNC",
@@ -51,28 +31,28 @@ const INTENTS = {
 
 const COMMANDS = {
   onOff: "action.devices.commands.OnOff",
-  brightnessAbsolute: "action.devices.commands.BrightnessAbsolute",
 } as const;
 
 const TRAITS = {
   onOff: "action.devices.traits.OnOff",
-  brightness: "action.devices.traits.Brightness",
 } as const;
 
 const MAX_BODY_BYTES = 1_000_000;
 const MAX_DEVICE_ID_LENGTH = 256;
+const REPORT_STATE_ENABLED = Deno.env.get("GOOGLE_HOMEGRAPH_ENABLED") === "true";
 
 type JsonObject = Record<string, unknown>;
-type DevicePatch = { is_on?: boolean; brightness?: number };
+type DevicePatch = { is_on?: boolean };
 type DeviceRow = {
   id: string;
-  user_id?: string;
+  user_id: string;
+  board_id: string;
   name: string | null;
-  type: string | null;
   is_on: boolean | null;
-  brightness: number | null;
-  online: boolean | null;
 };
+type BoardRow = { id: string; last_seen: string | null; deleted_at: string | null };
+type OwnedDevice = DeviceRow & { online: boolean };
+const BOARD_ONLINE_GRACE_MS = 75_000;
 
 function isObject(value: unknown): value is JsonObject {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -117,39 +97,62 @@ function createUserClient(accessToken: string) {
   });
 }
 
+function createServiceClient() {
+  return createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
+    auth: { autoRefreshToken: false, detectSessionInUrl: false, persistSession: false },
+  });
+}
+
 function validDeviceId(value: unknown): value is string {
   return typeof value === "string" && value.length > 0 && value.length <= MAX_DEVICE_ID_LENGTH;
 }
 
-function normalizedType(type: unknown): string {
-  return typeof type === "string" && /^action\.devices\.types\.[A-Z0-9_]+$/.test(type)
-    ? type
-    : "action.devices.types.LIGHT";
+function deviceType(name: string | null): string {
+  return /\bfan\b/i.test(name ?? "") ? "action.devices.types.FAN" :
+    /\b(light|lamp|bulb)\b/i.test(name ?? "") ? "action.devices.types.LIGHT" :
+    "action.devices.types.SWITCH";
 }
 
-function toGoogleDevice(row: DeviceRow) {
+function toGoogleDevice(row: OwnedDevice) {
   return {
     id: String(row.id),
-    type: normalizedType(row.type),
-    traits: [TRAITS.onOff, TRAITS.brightness],
-    name: { name: row.name?.trim() || "Smart light" },
-    willReportState: false,
-    attributes: {
-      brightnessRange: { minPercent: 0, maxPercent: 100 },
-      commandOnlyBrightness: false,
-      queryOnlyBrightness: false,
-    },
+    type: deviceType(row.name),
+    traits: [TRAITS.onOff],
+    name: { name: row.name?.trim() || "Smart switch" },
+    willReportState: REPORT_STATE_ENABLED,
   };
 }
 
-function stateFor(row: DeviceRow) {
+function stateFor(row: OwnedDevice) {
   return {
-    online: Boolean(row.online),
+    online: row.online,
     on: Boolean(row.is_on),
-    brightness: typeof row.brightness === "number" && Number.isInteger(row.brightness)
-      ? row.brightness
-      : 0,
   };
+}
+
+async function getOwnedDevices(
+  supabase: ReturnType<typeof createUserClient>, userId: string, ids?: string[],
+): Promise<OwnedDevice[]> {
+  let query = supabase.from("devices").select("id,user_id,board_id,name,is_on")
+    .eq("user_id", userId).is("deleted_at", null);
+  if (ids) query = query.in("id", ids);
+  const { data: devices, error } = await query.order("name", { ascending: true });
+  if (error) throw new Error(`devices lookup: ${error.message}`);
+  if (!devices?.length) return [];
+
+  const boardIds = [...new Set((devices as DeviceRow[]).map((device) => device.board_id))];
+  const { data: boards, error: boardError } = await supabase.from("boards")
+    .select("id,last_seen,deleted_at").eq("user_id", userId).in("id", boardIds)
+    .is("deleted_at", null);
+  if (boardError) throw new Error(`boards lookup: ${boardError.message}`);
+  const byBoardId = new Map(((boards ?? []) as BoardRow[]).map((board) => [board.id, board]));
+  const now = Date.now();
+  return (devices as DeviceRow[]).filter((device) => byBoardId.has(device.board_id))
+    .map((device) => {
+      const lastSeen = byBoardId.get(device.board_id)?.last_seen;
+      const age = now - new Date(lastSeen ?? "").getTime();
+      return { ...device, online: Number.isFinite(age) && age >= -10_000 && age < BOARD_ONLINE_GRACE_MS };
+    });
 }
 
 async function readJson(request: Request): Promise<unknown> {
@@ -172,18 +175,14 @@ function intentInput(body: JsonObject): JsonObject | null {
 }
 
 async function handleSync(supabase: ReturnType<typeof createUserClient>, userId: string, requestId: string) {
-  const { data, error } = await supabase
-    .from("devices")
-    .select("id,user_id,name,type,is_on,brightness,online")
-    .eq("user_id", userId)
-    .order("name", { ascending: true });
-
-  if (error) {
-    console.error("smarthome SYNC database query failed", error.message);
-    return jsonResponse({ error: "backend_failure" }, 500);
-  }
-
-  const rows = (data ?? []) as DeviceRow[];
+  const rows = await getOwnedDevices(supabase, userId);
+  const now = new Date().toISOString();
+  const { error: linkError } = await createServiceClient().from("google_home_linked_accounts").upsert({
+    user_id: userId,
+    linked_at: now,
+    updated_at: now,
+  }, { onConflict: "user_id" });
+  if (linkError) throw new Error(`Google Home link lookup: ${linkError.message}`);
   return jsonResponse({
     requestId,
     payload: {
@@ -209,18 +208,7 @@ async function handleQuery(
     return jsonResponse({ requestId, payload: { devices: {} } });
   }
 
-  const { data, error } = await supabase
-    .from("devices")
-    .select("id,user_id,name,type,is_on,brightness,online")
-    .eq("user_id", userId)
-    .in("id", requestedIds);
-
-  if (error) {
-    console.error("smarthome QUERY database query failed", error.message);
-    return jsonResponse({ error: "backend_failure" }, 500);
-  }
-
-  const rows = (data ?? []) as DeviceRow[];
+  const rows = await getOwnedDevices(supabase, userId, requestedIds);
   const byId = new Map(rows.map((row) => [String(row.id), row]));
   const devices: Record<string, unknown> = {};
 
@@ -266,13 +254,6 @@ function collectExecuteTargets(payload: unknown): Map<string, ExecuteTarget> | n
         if (execution.command === COMMANDS.onOff) {
           if (typeof params.on !== "boolean") target.errorCode = "invalidParameters";
           else target.patch.is_on = params.on;
-        } else if (execution.command === COMMANDS.brightnessAbsolute) {
-          const brightness = params.brightness;
-          if (typeof brightness !== "number" || !Number.isFinite(brightness) || brightness < 0 || brightness > 100) {
-            target.errorCode = "valueOutOfRange";
-          } else {
-            target.patch.brightness = Math.round(brightness);
-          }
         } else {
           target.errorCode = "notSupported";
         }
@@ -314,24 +295,10 @@ async function handleExecute(
     return !target.errorCode && Object.keys(target.patch).length > 0;
   });
 
-  let existingById = new Map<string, DeviceRow>();
+  let existingById = new Map<string, OwnedDevice>();
   if (eligibleIds.length > 0) {
-    const { data, error } = await supabase
-      .from("devices")
-      .select("id,user_id,name,type,is_on,brightness,online")
-      .eq("user_id", userId)
-      .in("id", eligibleIds);
-
-    if (error) {
-      console.error("smarthome EXECUTE database lookup failed", error.message);
-      return jsonResponse({
-        requestId,
-        payload: {
-          commands: ids.map((id) => executeResult(id, "ERROR", { errorCode: "hardError" })),
-        },
-      });
-    }
-    existingById = new Map(((data ?? []) as DeviceRow[]).map((row) => [String(row.id), row]));
+    const rows = await getOwnedDevices(supabase, userId, eligibleIds);
+    existingById = new Map(rows.map((row) => [String(row.id), row]));
   }
 
   const commands = await Promise.all(ids.map(async (id) => {
@@ -347,10 +314,10 @@ async function handleExecute(
 
     const { data, error } = await supabase
       .from("devices")
-      .update(target.patch)
+      .update({ ...target.patch, last_changed: new Date().toISOString() })
       .eq("id", id)
       .eq("user_id", userId)
-      .select("id,user_id,name,type,is_on,brightness,online")
+      .select("id,user_id,board_id,name,is_on")
       .maybeSingle();
 
     if (error) {
@@ -359,8 +326,7 @@ async function handleExecute(
     }
     if (!data) return executeResult(id, "ERROR", { errorCode: "deviceNotFound" });
 
-    const updated = data as DeviceRow;
-    if (!updated.online) return executeResult(id, "OFFLINE", { states: { online: false } });
+    const updated = { ...(data as DeviceRow), online: existing.online };
     return executeResult(id, "SUCCESS", { states: stateFor(updated) });
   }));
 
@@ -372,8 +338,8 @@ Deno.serve(async (request: Request) => {
     return new Response(null, { status: 204, headers: corsHeaders() });
   }
   if (request.method !== "POST") return jsonResponse({ error: "method_not_allowed" }, 405);
-  if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
-    console.error("smarthome is missing SUPABASE_URL or SUPABASE_ANON_KEY");
+  if (!SUPABASE_URL || !SUPABASE_ANON_KEY || !SUPABASE_SERVICE_ROLE_KEY) {
+    console.error("smarthome is missing a required Supabase key");
     return jsonResponse({ error: "function_not_configured" }, 500);
   }
 
@@ -428,7 +394,12 @@ Deno.serve(async (request: Request) => {
       case INTENTS.execute:
         return await handleExecute(supabase, user.id, requestId, input.payload);
       case INTENTS.disconnect:
-        console.info("Google Home account unlinked", { userId: user.id, at: new Date().toISOString() });
+        {
+          const { error } = await createServiceClient().from("google_home_linked_accounts")
+            .delete().eq("user_id", user.id);
+          if (error) throw new Error(`Google Home unlink: ${error.message}`);
+          console.info("Google Home account unlinked", { userId: user.id, at: new Date().toISOString() });
+        }
         return jsonResponse({});
       default:
         return jsonResponse({ error: "unsupported_intent" }, 400);

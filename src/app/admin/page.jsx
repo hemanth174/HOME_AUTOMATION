@@ -11,6 +11,7 @@ import {
   Inbox,
   Headset,
   Mail,
+  MessageSquareText,
   Package,
   Users,
   Radio,
@@ -30,6 +31,7 @@ import AdminMqttServer from "./AdminMqttServer";
 import AdminStaff from "./AdminStaff";
 import AdminOrderSummary from "./AdminOrderSummary";
 import AdminMeetings from "./AdminMeetings";
+import AdminFeedback from "./AdminFeedback";
 import AdminNavigation from "./AdminNavigation";
 import SupportDesk from "@/components/SupportDesk";
 import { showAdminToast } from '@/lib/adminToast';
@@ -46,7 +48,7 @@ const stageColors = {
 };
 
 const ADMIN_TAB_COOKIE = "vikatech_admin_tab";
-const ADMIN_TABS = ["orders", "support", "staff", "users", "hardware", "subscriptions", "software-plans", "mqtt-server", "meetings"];
+const ADMIN_TABS = ["orders", "support", "feedback", "staff", "users", "hardware", "subscriptions", "software-plans", "mqtt-server", "meetings"];
 
 function isValidMeetingUrl(value, meetingId) {
   try {
@@ -87,21 +89,8 @@ const approvalState = (item) => {
   return { key: "pending", label: "Needs review", tone: "border-amber-400/50 bg-amber-400/10 text-amber-500" };
 };
 
-function AdminLoading() {
-  return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-6 text-text">
-      <div className="w-full max-w-sm text-center animate-fade-in">
-        <div className="mx-auto mb-6 flex h-16 w-16 items-center justify-center rounded-2xl border border-accent/30 bg-accent-bg text-accent shadow-gold-glow">
-          <ShieldCheck size={30} className="animate-pulse" />
-        </div>
-        <p className="text-[11px] font-black uppercase tracking-[.24em] text-accent">VikaTech Operations</p>
-        <h1 className="mt-3 text-2xl font-black tracking-tight">Loading command center</h1>
-        <div className="mx-auto mt-6 h-1.5 w-full overflow-hidden rounded-full bg-border">
-          <div className="admin-loading-bar h-full rounded-full bg-accent" />
-        </div>
-      </div>
-    </div>
-  );
+function AdminAccessPending() {
+  return <div className="min-h-screen bg-background" aria-busy="true" />;
 }
 
 export default function AdminPage() {
@@ -218,7 +207,7 @@ export default function AdminPage() {
 
   useEffect(() => {
     if (!adminRole) return;
-    const feature = { orders: 'orders_view', support: 'support', meetings: 'meetings', users: 'approvals', hardware: 'hardware', subscriptions: 'voice_plans', 'software-plans': 'software_plans', 'mqtt-server': 'mqtt' }[tab];
+    const feature = { orders: 'orders_view', support: 'support', feedback: 'support', meetings: 'meetings', users: 'approvals', hardware: 'hardware', subscriptions: 'voice_plans', 'software-plans': 'software_plans', 'mqtt-server': 'mqtt' }[tab];
     if (feature && !hasAdminPermission(adminRole, adminPermissions, feature)) setTab('staff');
   }, [adminRole, adminPermissions, tab]);
 
@@ -365,7 +354,7 @@ export default function AdminPage() {
     }
   };
 
-  if (loading) return <AdminLoading />;
+  if (loading) return <AdminAccessPending />;
 
   if (!user || !adminRole) {
     return (
@@ -458,6 +447,11 @@ export default function AdminPage() {
               <Headset size={15} /> Support tickets
             </button>}
 
+            {can('support') && <button type="button" onClick={() => setTab('feedback')} aria-current={tab === 'feedback' ? 'page' : undefined}
+              className={`inline-flex shrink-0 items-center gap-2 rounded-xl px-4 py-2 text-xs transition-colors ${tab === 'feedback' ? 'border border-sky-500/30 bg-sky-500/10 font-black text-sky-700 shadow-sm dark:text-sky-300' : 'font-bold text-text-muted hover:bg-sky-500/10 hover:text-text'}`}>
+              <MessageSquareText size={15} /> Feedback
+            </button>}
+
             {can('hardware') && <button
               type="button"
               onClick={() => setTab("hardware")}
@@ -523,6 +517,8 @@ export default function AdminPage() {
       <div className="mx-auto max-w-[1440px] px-3 py-5 sm:px-6 sm:py-6 lg:px-10">
         {tab === 'support' && can('support') ? (
           <SupportDesk staffMode mainAdmin={isMainAdmin} canCreate={can('support_create')} canDelete={can('support_delete')} />
+        ) : tab === 'feedback' && can('support') ? (
+          <AdminFeedback accessToken={accessToken} />
         ) : tab === 'meetings' && can('meetings') ? (
           <AdminMeetings accessToken={accessToken} currentUser={{ id: user?.id, email: user?.email || '', name: user?.user_metadata?.full_name || user?.user_metadata?.name || user?.email || '' }} isMainAdmin={isMainAdmin} activeMeeting={activeMeeting} onMeetingChange={updateMeeting} onNotice={setNotice} />
         ) : tab === 'staff' ? (
@@ -566,7 +562,7 @@ export default function AdminPage() {
         ) : <AdminStaff accessToken={accessToken} role={adminRole} onRefreshAccess={() => load(true)} />}
 
         {/* Operational Telemetry Cards */}
-        {can('orders_manage') && !['hardware', 'subscriptions', 'software-plans', 'mqtt-server', 'support', 'staff', 'meetings'].includes(tab) && (
+        {can('orders_manage') && !['hardware', 'subscriptions', 'software-plans', 'mqtt-server', 'support', 'feedback', 'staff', 'meetings'].includes(tab) && (
           <section className="mt-8 grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="flex items-start gap-3 rounded-2xl border border-border bg-card/60 p-4 backdrop-blur-sm sm:p-5">
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-accent/20 bg-accent/10 text-accent">

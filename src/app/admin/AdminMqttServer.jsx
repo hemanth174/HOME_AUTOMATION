@@ -181,10 +181,7 @@ export default function AdminMqttServer({ accessToken = "", adminEmail = "" }) {
 
 
       {!snapshot && refreshing ? (
-        <div role="status" className="flex min-h-40 flex-col items-center justify-center gap-3 rounded-2xl border border-border bg-card p-6 text-center text-sm font-semibold text-text-muted">
-          <LoaderCircle size={26} className="animate-spin text-accent" />
-          <span>Loading MQTT server status…</span>
-        </div>
+        <div className="min-h-40" aria-busy="true" />
       ) : !snapshot?.configured ? (
         <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-5 text-sm font-semibold text-text">
           <p>{loadError || "Configure the MQTT discovery project credentials on the VikaTech server, then reload this page."}</p>

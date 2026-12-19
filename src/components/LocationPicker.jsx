@@ -490,7 +490,7 @@ export default function LocationPicker({ value, onChange }) {
             }
           }}
           placeholder="Search an address, area, or landmark"
-          className="flex-1 min-w-0 px-4 py-3 rounded bg-lp-surface-lowest border border-lp-outline-variant text-sm text-white outline-none focus:border-lp-primary-container transition-colors placeholder:text-lp-on-surface-variant/60"
+          className="flex-1 min-w-0 px-4 py-3 rounded bg-lp-surface-lowest border border-lp-outline-variant text-sm text-lp-on-surface outline-none focus:border-lp-primary-container transition-colors placeholder:text-lp-on-surface-variant/60"
         />
         <button
           type="button"

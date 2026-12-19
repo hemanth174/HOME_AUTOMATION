@@ -30,13 +30,15 @@ export default function RoomList({
             aria-current={selected ? 'true' : undefined}
             className={`shrink-0 snap-start min-w-[210px] max-w-[78%] lg:min-w-0 lg:max-w-none w-auto lg:w-full min-h-[56px] flex items-center gap-3 rounded-2xl border px-3.5 py-2.5 text-left transition-all cursor-pointer ${
               selected
-                ? 'border-(--pg-brand-line) bg-(--pg-brand-faint)'
-                : 'border-(--pg-line) bg-(--pg-card) hover:border-(--pg-brand-line)'
+                ? 'border-(--pg-brand-line) bg-(--pg-brand-faint) lg:border-(--app-page-border) lg:bg-(--app-page-accent-bg)'
+                : 'border-(--pg-line) bg-(--pg-card) hover:border-(--pg-brand-line) lg:hover:border-(--app-page-border)'
             }`}
           >
               <span
               className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
-                selected ? 'bg-(--pg-deep) text-(--pg-on-deep)' : 'bg-(--pg-faint) text-(--pg-brand)'
+                selected
+                  ? 'bg-(--pg-deep) text-(--pg-on-deep) lg:bg-(--sidebar-active-bg) lg:text-(--sidebar-active-text)'
+                  : 'bg-(--pg-faint) text-(--pg-brand) lg:bg-(--app-page-accent-bg) lg:text-(--sidebar-active-text)'
               }`}
             >
               <Cpu size={16} strokeWidth={2.5} />

@@ -1,0 +1,134 @@
+[
+  {
+    "title": "Getting started",
+    "sections": [
+      {
+        "id": "overview",
+        "title": "What VikaTech does",
+        "keywords": "vikatech product smart home automation lighting fan device demo",
+        "text": "VikaTech is a smart home automation platform for controlling compatible lights, fans and other connected devices. Use the dashboard for everyday control, routines and energy insights. A compatible installation can also support local control and physical switches.",
+        "href": "/"
+      },
+      {
+        "id": "apps",
+        "title": "Web, Windows and installation options",
+        "keywords": "platform app download windows desktop web pwa install mobile android ios",
+        "text": "Visit the Downloads section on the home page for the installable web app and Windows desktop downloads. The web app provides access from a supported browser on mobile or desktop. Available Windows versions are listed in the download center.",
+        "href": "/#downloads"
+      },
+      {
+        "id": "access",
+        "title": "Sign-in and account approval",
+        "keywords": "login signin sign in signup sign up approve approval account password google github microsoft terms device pending",
+        "text": "Sign in with your email and password, Google, GitHub or Microsoft. Accept the Terms and Conditions on the sign-in page before starting. New accounts or devices may require approval. Follow the instructions shown in your account or device status screen. Never share a password or verification code in the assistant.",
+        "href": "/login"
+      },
+      {
+        "id": "dashboard",
+        "title": "Rooms and device controls",
+        "keywords": "dashboard boards devices rooms group relay switch turn off on control",
+        "text": "The signed-in dashboard groups connected hardware and devices by room. Use a device's toggle to switch it on or off, and check the room and device status when a control is unavailable. Boards represents the room controllers and the devices attached to them.",
+        "href": "/faq"
+      }
+    ]
+  },
+  {
+    "title": "Control and reliability",
+    "sections": [
+      {
+        "id": "local",
+        "title": "Local Mode and internet outages",
+        "keywords": "offline local internet outage wifi wi-fi network cloud remote mode disconnected",
+        "text": "In a compatible installation, Local Mode can control devices when your phone or computer and the controller can reach each other on the local network. Remote access and cloud features require an internet connection. If local control is unavailable, check the controller and your local network.",
+        "href": "/#continuity"
+      },
+      {
+        "id": "wall",
+        "title": "Physical wall switches",
+        "keywords": "physical manual switch switches wall override current sensing",
+        "text": "With compatible VikaTech wiring and hardware, a wall switch or the app can operate the same light. Current sensing helps the app update the displayed state. Have a qualified electrician assess compatibility and handle electrical work.",
+        "href": "/faq"
+      },
+      {
+        "id": "bulb",
+        "title": "Bulb Error warning",
+        "keywords": "bulb warning error badge breaker current light burned burnt troubleshooting",
+        "text": "Bulb Error means the system expected a light to be on but did not detect current. The reading alone cannot identify the cause. If the warning persists, ask a qualified electrician to check the fixture.",
+        "href": "/faq"
+      },
+      {
+        "id": "home",
+        "title": "Google Home account linking",
+        "keywords": "google home assistant linking unlink oauth compatible lighting smart speaker",
+        "text": "VikaTech Lighting can be linked in Google Home to show and control supported devices. The link uses account authorization and shares the supported device identifiers, names, types and on/off state needed for control. You can unlink VikaTech in Google Home.",
+        "href": "/privacy-policy"
+      }
+    ]
+  },
+  {
+    "title": "Routines and insights",
+    "sections": [
+      {
+        "id": "schedule",
+        "title": "Schedules and alarms",
+        "keywords": "schedule schedules recurring repeat timer alarm alarms wake routine automation time daily weekly",
+        "text": "Open Schedules to set recurring device actions, or Alarms for a wake routine. Pick the devices and time, then save. Use a schedule if the action needs to repeat.",
+        "href": "/faq"
+      },
+      {
+        "id": "presets",
+        "title": "Presets",
+        "keywords": "preset presets scene scenes group multiple party activate saved actions",
+        "text": "A preset saves a group of device actions so you can apply them together from the dashboard. Open Presets in the signed-in app to create or edit one.",
+        "href": "/"
+      },
+      {
+        "id": "voice",
+        "title": "Voice control in the app",
+        "keywords": "voice microphone speak commands speech lights fan voice subscription",
+        "text": "Use the microphone on the signed-in dashboard for supported commands such as 'turn on the living room light' or 'turn off the fan'. Use device names as shown in your dashboard. Product-assistant chat on the public site answers questions about these controls.",
+        "href": "/faq"
+      },
+      {
+        "id": "energy",
+        "title": "Energy analytics",
+        "keywords": "energy analytics electricity usage watt kwh report watts consumption load history pdf",
+        "text": "Power Analytics presents estimated energy use, device load and trends using device activity and configured wattage. You can download a PDF report from Analytics. Use a dedicated meter for billing-grade consumption readings.",
+        "href": "/#platform"
+      }
+    ]
+  },
+  {
+    "title": "Hardware, projects and privacy",
+    "sections": [
+      {
+        "id": "hardware",
+        "title": "Hardware and installation",
+        "keywords": "hardware pcb module four relay switchboard esp32 product order electrician install retrofit",
+        "text": "VikaTech uses compatible switchboards and relay modules to control connected loads. The Hardware section introduces the VikaTech PCB and ESP32 development kit. For a new installation or retrofit, ask sales to confirm fit and discuss qualified installation.",
+        "href": "/#hardware"
+      },
+      {
+        "id": "sales",
+        "title": "Quotes and order tracking",
+        "keywords": "quote price pricing cost buy pre-order preorder order tracking track sales contact delivery",
+        "text": "Use Contact Sales for hardware, installation, retrofit and bulk inquiries. Select a project type, enter the requested project and contact details, then sign in to submit. A successful submission gives you a tracking link. Ask sales about pricing and timelines for your project.",
+        "href": "/contact-sales"
+      },
+      {
+        "id": "partners",
+        "title": "Partner Program",
+        "keywords": "partnership partner program builder developer commercial volume bulk b2b integrator pilot portfolio",
+        "text": "VikaTech works with builders, developers and system integrators on installation planning, hardware supply and pilots. Share your project size and timeline, then discuss requirements and a reference site before planning a wider rollout.",
+        "href": "/partner-program"
+      },
+      {
+        "id": "privacy",
+        "title": "Privacy, support and terms",
+        "keywords": "privacy information data retained security account deletion support help terms conditions policy refund",
+        "text": "The Privacy Policy explains how VikaTech processes account and connected-device information and how to request account deletion. The Terms and Conditions cover use of the service and hardware. Use the signed-in Support page for account-specific help and Contact Sales for project inquiries.",
+        "href": "/privacy-policy"
+      }
+    ]
+  }
+]

@@ -12,7 +12,6 @@ import {
   Power,
   PowerOff,
 } from "lucide-react";
-import Loader from "@/components/Loader";
 import Toast from "@/components/Toast";
 import VoiceControl from "@/components/VoiceControl";
 import AddBoardModal from "@/components/AddBoardModal";
@@ -32,7 +31,7 @@ export default function DashboardView({ c }) {
       onClick={onClick}
       disabled={disabled}
       aria-label={label}
-      className="inline-flex min-h-[36px] items-center justify-center gap-2 rounded-xl border border-(--pg-line) bg-(--pg-card) px-3.5 text-xs font-extrabold text-(--pg-ink) cursor-pointer disabled:cursor-wait disabled:opacity-60"
+      className="inline-flex min-h-[36px] items-center justify-center gap-2 rounded-xl border border-(--pg-line) bg-(--pg-card) px-3.5 text-xs font-extrabold text-(--pg-ink) cursor-pointer disabled:cursor-wait disabled:opacity-60 lg:border-(--sidebar-active-text) lg:bg-(--sidebar-active-text) lg:text-(--sidebar-active-bg) lg:hover:border-(--sidebar-active-bg) lg:hover:bg-(--sidebar-active-bg) lg:hover:text-(--sidebar-active-text)"
     >
       <Icon size={14} />
       <span className="max-sm:hidden">{label}</span>
@@ -189,12 +188,9 @@ export default function DashboardView({ c }) {
     setIsCarouselDragging(false);
   };
 
-  // Hooks above must run on both the loading and loaded renders.
-  if (c.loading) return <Loader message="Loading VikaTech Dashboard..." />;
-
   return (
     <>
-      <div className="dashboard-container min-w-0 max-w-full animate-fade-up">
+      <div className="dashboard-container min-w-0 max-w-full animate-fade-up" aria-busy={c.loading}>
         <OverviewCards
           userName={
             c.user?.user_metadata?.full_name ||
@@ -211,7 +207,9 @@ export default function DashboardView({ c }) {
           systemMessage={c.systemMessage}
         />
 
-        {!c.boards.length ? (
+        {c.loading ? (
+          <div className="min-h-[280px]" aria-hidden="true" />
+        ) : !c.boards.length ? (
           <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-(--pg-line) bg-(--pg-card) p-10 text-center max-w-lg mx-auto gap-4">
             <Cpu size={28} className="text-(--pg-brand)" />
             <h3 className="text-base font-extrabold text-(--pg-ink)">
@@ -259,7 +257,7 @@ export default function DashboardView({ c }) {
                           aria-pressed={c.deviceView === "list"}
                           className={`inline-flex h-8 w-8 items-center justify-center rounded-lg transition-all cursor-pointer ${
                             c.deviceView === "list"
-                              ? "bg-(--pg-deep) text-(--pg-on-deep)"
+                              ? "bg-(--pg-deep) text-(--pg-on-deep) lg:bg-(--sidebar-active-bg) lg:text-(--sidebar-active-text)"
                               : "text-(--pg-muted) hover:text-(--pg-ink)"
                           }`}
                         >
@@ -272,7 +270,7 @@ export default function DashboardView({ c }) {
                           aria-pressed={c.deviceView === "carousel"}
                           className={`inline-flex h-8 w-8 items-center justify-center rounded-lg transition-all cursor-pointer ${
                             c.deviceView === "carousel"
-                              ? "bg-(--pg-deep) text-(--pg-on-deep)"
+                              ? "bg-(--pg-deep) text-(--pg-on-deep) lg:bg-(--sidebar-active-bg) lg:text-(--sidebar-active-text)"
                               : "text-(--pg-muted) hover:text-(--pg-ink)"
                           }`}
                         >
@@ -294,7 +292,7 @@ export default function DashboardView({ c }) {
                       }}
                       title="Rename room and devices"
                       aria-label="Rename room and devices"
-                      className="inline-flex min-h-[36px] w-9 items-center justify-center rounded-xl border border-(--pg-line) bg-(--pg-card) text-(--pg-muted) hover:border-(--pg-brand-line) hover:text-(--pg-brand) transition-all cursor-pointer"
+                      className="inline-flex min-h-[36px] w-9 items-center justify-center rounded-xl border border-(--pg-line) bg-(--pg-card) text-(--pg-muted) hover:border-(--pg-brand-line) hover:text-(--pg-brand) transition-all cursor-pointer lg:hover:border-(--app-page-border) lg:hover:bg-(--app-page-accent-bg) lg:hover:text-(--sidebar-active-text)"
                     >
                       <Pencil size={14} />
                     </button>
@@ -305,7 +303,7 @@ export default function DashboardView({ c }) {
                         roomExpanded ? "Collapse room" : "Expand room"
                       }
                       aria-expanded={roomExpanded}
-                      className="inline-flex min-h-[36px] w-9 items-center justify-center rounded-xl border border-(--pg-line) bg-(--pg-card) text-(--pg-muted) hover:border-(--pg-brand-line) hover:text-(--pg-brand) transition-all cursor-pointer"
+                      className="inline-flex min-h-[36px] w-9 items-center justify-center rounded-xl border border-(--pg-line) bg-(--pg-card) text-(--pg-muted) hover:border-(--pg-brand-line) hover:text-(--pg-brand) transition-all cursor-pointer lg:hover:border-(--app-page-border) lg:hover:bg-(--app-page-accent-bg) lg:hover:text-(--sidebar-active-text)"
                     >
                       <ChevronDown
                         size={15}
@@ -374,7 +372,7 @@ export default function DashboardView({ c }) {
                           <button
                             type="button"
                             onClick={() => scrollDeviceCarousel(-1)}
-                            className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-(--pg-line) bg-(--pg-card) text-(--pg-muted) transition hover:border-(--pg-brand-line) hover:text-(--pg-brand)"
+                            className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-(--pg-line) bg-(--pg-card) text-(--pg-muted) transition hover:border-(--pg-brand-line) hover:text-(--pg-brand) lg:hover:border-(--app-page-border) lg:hover:bg-(--app-page-accent-bg) lg:hover:text-(--sidebar-active-text)"
                             aria-label="Previous device"
                             aria-controls="device-carousel"
                           >
@@ -383,7 +381,7 @@ export default function DashboardView({ c }) {
                           <button
                             type="button"
                             onClick={() => scrollDeviceCarousel(1)}
-                            className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-(--pg-line) bg-(--pg-card) text-(--pg-muted) transition hover:border-(--pg-brand-line) hover:text-(--pg-brand)"
+                            className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-(--pg-line) bg-(--pg-card) text-(--pg-muted) transition hover:border-(--pg-brand-line) hover:text-(--pg-brand) lg:hover:border-(--app-page-border) lg:hover:bg-(--app-page-accent-bg) lg:hover:text-(--sidebar-active-text)"
                             aria-label="Next device"
                             aria-controls="device-carousel"
                           >

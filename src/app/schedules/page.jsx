@@ -1,6 +1,5 @@
 "use client";
 import { useState } from "react";
-import Loader from "@/components/Loader";
 import Toast from "@/components/Toast";
 import ConfirmModal from "@/components/ConfirmModal";
 import VoiceControl from "@/components/VoiceControl";
@@ -62,11 +61,9 @@ export default function SchedulesPage() {
     setPendingDelete(null);
   };
 
-  if (loading) return <Loader message="Loading schedules..." />;
-
   return (
     <>
-      <div className="dashboard-container animate-fade-up select-none">
+      <div className="dashboard-container animate-fade-up select-none" aria-busy={loading}>
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-lg font-extrabold text-text">Schedules</h2>
           <div className="flex shrink-0 gap-2">
@@ -79,14 +76,15 @@ export default function SchedulesPage() {
               </button>
             )}
             <button
+              disabled={loading}
               onClick={state.openCreateModal}
-              className="whitespace-nowrap rounded-lg bg-accent px-4 py-1 text-xs font-extrabold text-(--btn-text) cursor-pointer"
+              className="whitespace-nowrap rounded-lg bg-accent px-4 py-1 text-xs font-extrabold text-(--btn-text) cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
             >
               Add Schedule
             </button>
           </div>
         </div>
-        <ScheduleList state={state} onCommand={handleCommand} onDelete={setPendingDelete} />
+        {loading ? <div className="min-h-[220px]" aria-hidden="true" /> : <ScheduleList state={state} onCommand={handleCommand} onDelete={setPendingDelete} />}
       </div>
 
       <ScheduleFormModal state={state} />

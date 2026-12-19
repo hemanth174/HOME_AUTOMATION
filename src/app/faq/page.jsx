@@ -1,69 +1,56 @@
-'use client';
-
 import Link from 'next/link';
-import { HelpCircle, ArrowLeft, Lightbulb, AlertTriangle, CalendarDays, Mic } from 'lucide-react';
+import { ChevronDown } from 'lucide-react';
+import PublicSitePage from '@/components/PublicSitePage';
+
+export const metadata = {
+  title: 'Frequently Asked Questions',
+  description: 'Find answers about VikaTech installation, local control, automations, and hardware inquiries.',
+  alternates: { canonical: '/faq' },
+};
+
+const questions = [
+  {
+    question: 'Can I still use my wall switches?',
+    answer: 'Yes. With a compatible VikaTech installation, you can use the physical switch or the app to control the same light. The system uses current sensing to update the device state in the app.',
+  },
+  {
+    question: 'Will my devices work if the internet goes down?',
+    answer: 'Compatible devices can be controlled in Local Mode while your phone or computer and the controller are on the same local network. Remote access and cloud features require an internet connection.',
+  },
+  {
+    question: 'What does the Bulb Error badge mean?',
+    answer: 'VikaTech shows this warning when it expects a light to be on but detects no current. The reading alone cannot identify the cause. If the warning persists, have the fixture checked by a qualified electrician.',
+  },
+  {
+    question: 'How do I set up schedules and alarms?',
+    answer: 'Open Schedules in the app for recurring device actions, or Alarms for a one-time wake routine. Choose the devices and time, then save the routine.',
+  },
+  {
+    question: 'What can I control with my voice?',
+    answer: 'Use the microphone control in the app for supported commands such as “turn on the living room light” or “turn off the fan.” Use the device name shown on your dashboard.',
+  },
+  {
+    question: 'How do I request hardware or installation?',
+    answer: 'Open Contact sales and choose the project type that fits your space. You can review the form before signing in. Once your request is submitted, you’ll receive a tracking link.',
+  },
+];
 
 export default function FAQPage() {
-  const faqs = [
-    {
-      q: "How does the manual wall switch override work?",
-      a: "The physical wall switch and the cloud relay are configured as a hardware XOR circuit. Flipping either control reverses the light state instantly. Your app stays in perfect sync by monitoring AC current flow directly.",
-      icon: Lightbulb
-    },
-    {
-      q: "What does the 'Bulb Error' badge indicate?",
-      a: "If you turn a device ON from the app, but the AC detector registers no current flow, a red warning badge is shown. This indicates that the light bulb is burnt out, or the physical breaker has tripped.",
-      icon: AlertTriangle
-    },
-    {
-      q: "How do I configure alarms or schedules?",
-      a: "Use the navigation menu to visit the Schedules page (for weekly repeats) or Alarms page (for one-time events). The system automatically validates dates, preventing conflicts.",
-      icon: CalendarDays
-    },
-    {
-      q: "What voice commands can I speak?",
-      a: "Click the green microphone floating at the bottom right. Try commands like 'turn on fan 2', 'deactivate Party Mode', or 'set alarm for fan 2 at 9 PM'.",
-      icon: Mic
-    }
-  ];
-
   return (
-    <div className="dashboard-container max-w-[800px] animate-fade-up select-none">
-      {/* Back Button */}
-      <Link 
-        href="/" 
-        className="inline-flex items-center gap-1.5 text-xs font-extrabold text-text-muted hover:text-accent transition-colors mb-5"
-      >
-        <ArrowLeft size={14} />
-        Back to Dashboard
-      </Link>
-
-      <div className="flex items-start gap-3 sm:gap-2.5 mb-6 min-w-0">
-        <div className="w-10 h-10 shrink-0 rounded-xl bg-accent-bg flex items-center justify-center text-accent border border-accent/20 shadow-gold-glow">
-          <HelpCircle size={20} className="stroke-[2.5px]" />
-        </div>
-        <div className="flex min-w-0 flex-col gap-0.5">
-          <h1 className="text-lg sm:text-xl font-black uppercase tracking-wide sm:tracking-wider text-text break-words">Frequently Asked Questions</h1>
-          <span className="text-[11px] sm:text-xs font-bold text-text-muted break-words">Answers to common questions about your Smart Home setup.</span>
-        </div>
+    <PublicSitePage
+      label="Support"
+      title="Frequently asked questions"
+      intro="Answers about VikaTech hardware, local control, and everyday automations."
+    >
+      <div className="public-disclosure-list">
+        {questions.map(({ question, answer }) => (
+          <details className="public-disclosure" key={question}>
+            <summary>{question}<ChevronDown size={20} aria-hidden="true" /></summary>
+            <p>{answer}</p>
+          </details>
+        ))}
       </div>
-
-      <div className="flex flex-col gap-4">
-        {faqs.map((faq, index) => {
-          const Icon = faq.icon;
-          return (
-            <article key={index} className="border border-border bg-card p-4 sm:p-5 rounded-2xl shadow-lg backdrop-blur-md flex items-start gap-3 sm:gap-4">
-              <div className="w-8 h-8 rounded-lg bg-accent-bg flex items-center justify-center text-accent border border-accent/15 shrink-0 mt-0.5">
-                <Icon size={16} />
-              </div>
-              <div className="flex min-w-0 flex-col gap-1.5">
-                <h3 className="text-[13px] sm:text-sm font-extrabold text-accent leading-snug break-words">{faq.q}</h3>
-                <p className="text-[11px] sm:text-xs text-text-muted font-semibold leading-relaxed break-words">{faq.a}</p>
-              </div>
-            </article>
-          );
-        })}
-      </div>
-    </div>
+      <p className="public-site-next">Have a question about your installation? <Link href="/contact-sales">Contact sales</Link></p>
+    </PublicSitePage>
   );
 }

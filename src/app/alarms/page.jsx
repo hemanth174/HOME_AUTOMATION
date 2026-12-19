@@ -1,7 +1,6 @@
 "use client";
 import { useState } from "react";
 import Toast from "@/components/Toast";
-import Loader from "@/components/Loader";
 import ConfirmModal from "@/components/ConfirmModal";
 import VoiceControl from "@/components/VoiceControl";
 import useAlarmManager from "./useAlarmManager";
@@ -21,11 +20,9 @@ export default function AlarmsPage() {
     setPendingDelete(null);
   };
 
-  if (manager.loading) return <Loader message="Loading alarms..." />;
-
   return (
     <>
-      <div className="dashboard-container animate-fade-up select-none">
+      <div className="dashboard-container animate-fade-up select-none" aria-busy={manager.loading}>
         <div className="flex justify-between items-center mb-5">
           <h2 className="text-lg font-extrabold text-text tracking-tight">Alarms</h2>
           <div className="flex gap-2">
@@ -38,14 +35,15 @@ export default function AlarmsPage() {
               </button>
             )}
             <button
-              className="inline-flex min-h-[30px] items-center rounded-lg bg-accent px-4 py-1 text-xs font-extrabold text-[var(--btn-text)]"
+              disabled={manager.loading}
+              className="inline-flex min-h-[30px] items-center rounded-lg bg-accent px-4 py-1 text-xs font-extrabold text-[var(--btn-text)] disabled:cursor-not-allowed disabled:opacity-50"
               onClick={() => manager.setShowModal(true)}
             >
               Add Alarm
             </button>
           </div>
         </div>
-        <AlarmList
+        {manager.loading ? <div className="min-h-[220px]" aria-hidden="true" /> : <AlarmList
           alarms={manager.alarms}
           onAdd={() => manager.setShowModal(true)}
           onEdit={manager.openEditModal}
@@ -53,7 +51,7 @@ export default function AlarmsPage() {
             setPendingDelete(manager.alarms.find((alarm) => alarm.id === id) || { id })
           }
           onVoice={manager.handleAlarmCardCommand}
-        />
+        />}
       </div>
       <AlarmModal manager={manager} />
       <DeleteAllModal

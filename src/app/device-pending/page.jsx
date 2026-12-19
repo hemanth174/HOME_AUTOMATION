@@ -3,18 +3,16 @@
 import { useCallback, useEffect, useState } from 'react';
 import { CheckCircle2, Clock3, LogOut, RefreshCw, ShieldCheck } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import Loader from '@/components/Loader';
 import { supabase } from '@/lib/supabase';
 import { getDeviceId, markDeviceLoggedOut } from '@/lib/deviceSession';
 
 export default function DevicePendingPage() {
   const router = useRouter();
-  const [loading, setLoading] = useState(true);
   const [checking, setChecking] = useState(false);
   const [error, setError] = useState('');
 
-  const checkApproval = useCallback(async () => {
-    setChecking(true);
+  const checkApproval = useCallback(async (interactive = false) => {
+    if (interactive) setChecking(true);
     setError('');
     const { data: { session } } = await supabase.auth.getSession();
     if (!session?.access_token) {
@@ -28,8 +26,7 @@ export default function DevicePendingPage() {
     }).catch(() => null);
     if (!response) {
       setError('Could not check approval. Check your connection and try again.');
-      setChecking(false);
-      setLoading(false);
+      if (interactive) setChecking(false);
       return;
     }
     const payload = await response.json().catch(() => ({}));
@@ -40,8 +37,7 @@ export default function DevicePendingPage() {
     }
     if (!response.ok) {
       setError(payload.error || 'Could not check this device.');
-      setChecking(false);
-      setLoading(false);
+      if (interactive) setChecking(false);
       return;
     }
     const current = payload.devices?.find((device) => device.device_id === deviceId);
@@ -54,8 +50,7 @@ export default function DevicePendingPage() {
       router.replace('/login');
       return;
     }
-    setChecking(false);
-    setLoading(false);
+    if (interactive) setChecking(false);
   }, [router]);
 
   useEffect(() => {
@@ -69,8 +64,6 @@ export default function DevicePendingPage() {
     await supabase.auth.signOut({ scope: 'local' });
     router.replace('/login');
   };
-
-  if (loading) return <Loader message="Checking device approval..." />;
 
   return (
     <main className="fixed inset-0 z-[1000] flex min-h-screen items-center justify-center p-3 text-text animate-fade-in max-md:items-end max-md:p-0" style={{ backgroundColor: 'var(--device-approval-backdrop)' }}>
@@ -90,7 +83,7 @@ export default function DevicePendingPage() {
         </div>
         {error && <p role="alert" className="mt-3 rounded-xl border-2 border-red-500 bg-red-100 p-2.5 text-[10px] font-bold text-red-700 sm:mt-4 sm:p-3 sm:text-xs dark:bg-red-950 dark:text-red-200">{error}</p>}
         <div className="mt-5 flex flex-col gap-2 sm:mt-6 sm:flex-row sm:gap-2.5">
-          <button type="button" onClick={checkApproval} disabled={checking} className="inline-flex min-h-10 flex-1 items-center justify-center gap-2 rounded-xl px-3 py-2 text-[11px] font-extrabold transition-colors disabled:cursor-wait disabled:opacity-60 sm:min-h-11 sm:px-4 sm:py-2.5 sm:text-xs" style={{ backgroundColor: 'var(--device-approval-button-bg)', color: 'var(--device-approval-button-text)' }}><RefreshCw size={14} className={checking ? 'animate-spin' : ''} />{checking ? 'Checking…' : 'Check approval'}</button>
+          <button type="button" onClick={() => checkApproval(true)} disabled={checking} className="inline-flex min-h-10 flex-1 items-center justify-center gap-2 rounded-xl px-3 py-2 text-[11px] font-extrabold transition-colors disabled:cursor-wait disabled:opacity-60 sm:min-h-11 sm:px-4 sm:py-2.5 sm:text-xs" style={{ backgroundColor: 'var(--device-approval-button-bg)', color: 'var(--device-approval-button-text)' }}><RefreshCw size={14} className={checking ? 'animate-spin' : ''} />{checking ? 'Checking…' : 'Check approval'}</button>
           <button type="button" onClick={signOut} className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border-2 border-border px-3 py-2 text-[11px] font-extrabold transition-colors hover:border-red-500 hover:bg-red-100 hover:text-red-700 sm:min-h-11 sm:px-4 sm:py-2.5 sm:text-xs dark:hover:bg-red-950 dark:hover:text-red-200"><LogOut size={14} /> Sign out this device</button>
         </div>
         <p className="mt-4 flex items-center justify-center gap-1.5 text-center text-[10px] font-semibold text-text-muted sm:mt-5 sm:text-[11px]"><CheckCircle2 size={12} className="text-emerald-500" /> Other approved devices stay signed in.</p>

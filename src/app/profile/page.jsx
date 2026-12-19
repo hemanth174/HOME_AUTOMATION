@@ -3,14 +3,12 @@
 import { useState, useEffect } from 'react';
 import { supabase } from '@/lib/supabase';
 import Toast from '@/components/Toast';
-import Loader from '@/components/Loader';
 import Link from 'next/link';
 import { X, KeyRound } from 'lucide-react';
 import { markDeviceLoggedOut } from '@/lib/deviceSession';
 
 export default function ProfilePage() {
   const [user, setUser] = useState(null);
-  const [loading, setLoading] = useState(true);
   const [newName, setNewName] = useState('');
   const [newEmail, setNewEmail] = useState('');
   const [savedProfile, setSavedProfile] = useState({ name: '', email: '' });
@@ -33,7 +31,6 @@ export default function ProfilePage() {
   useEffect(() => {
     let active = true;
     const fetchUser = async () => {
-      const startTime = Date.now();
       const { data: { user } } = await supabase.auth.getUser();
       if (!active) return;
       if (!user) {
@@ -48,11 +45,6 @@ export default function ProfilePage() {
       setNewEmail(profileEmail);
       setSavedProfile({ name: profileName, email: profileEmail.toLowerCase() });
 
-      const elapsed = Date.now() - startTime;
-      const remaining = Math.max(0, 500 - elapsed);
-      setTimeout(() => {
-        if (active) setLoading(false);
-      }, remaining);
     };
     fetchUser();
 
@@ -262,7 +254,7 @@ export default function ProfilePage() {
   }, [showMfaModal]);
 
 
-  if (loading) return <Loader message="Loading profile..." />;
+  if (!user) return <div className="min-h-screen bg-background" aria-busy="true" />;
 
   const metadata = user.user_metadata || {};
   const fullName = metadata.full_name || metadata.name || user.email.split('@')[0];

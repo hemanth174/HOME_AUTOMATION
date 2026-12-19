@@ -3,7 +3,6 @@
 import { useState, useEffect, useCallback } from "react";
 import { supabase } from "@/lib/supabase";
 import Toast from "@/components/Toast";
-import Loader from "@/components/Loader";
 import ConfirmModal from "@/components/ConfirmModal";
 import { Trash2 } from "lucide-react";
 
@@ -219,13 +218,9 @@ export default function BoardsPage() {
     setEditingBoard(null);
   };
 
-  if (loading) {
-    return <Loader message="Loading boards..." />;
-  }
-
   return (
     <>
-      <div className="dashboard-container animate-fade-up select-none">
+      <div className="dashboard-container animate-fade-up select-none" aria-busy={loading}>
         <div className="flex justify-between items-center mb-5">
           <h2 className="text-lg font-extrabold text-text tracking-tight">
             Boards
@@ -242,7 +237,9 @@ export default function BoardsPage() {
           Each board is a physical ESP32 module with 4 relay outputs.
         </p>
 
-        {boards.length === 0 ? (
+        {loading ? (
+          <div className="min-h-[220px]" aria-hidden="true" />
+        ) : boards.length === 0 ? (
           <div className="grid min-h-[220px] place-items-center rounded-[18px] border border-dashed border-border bg-white/[0.03] px-5 py-10 text-center text-sm font-semibold text-text-muted animate-scale-in">
             No boards yet. Add your first ESP32 board.
           </div>

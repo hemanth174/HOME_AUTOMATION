@@ -178,12 +178,7 @@ export default function DeviceUpdatePage() {
   };
 
   if (loading) {
-    return <main className="min-h-screen bg-background px-4 py-8 text-text sm:px-6">
-      <div className="mx-auto max-w-5xl rounded-2xl border border-sky-500/25 bg-card p-10 text-center">
-        <LoaderCircle size={26} className="mx-auto animate-spin text-sky-500" />
-        <p className="mt-3 text-sm font-bold">Loading secure device tracker…</p>
-      </div>
-    </main>;
+    return <main className="min-h-screen bg-background" aria-busy="true" />;
   }
 
   if (error && !board) {

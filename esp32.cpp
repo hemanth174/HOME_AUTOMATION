@@ -148,6 +148,9 @@ struct MeshNode {
   bool active;
 };
 #define MAX_MESH_NODES 8
+// Eight follower boards, one handheld remote, and one local phone can join the AP.
+// Arduino-ESP32 defaults this limit to four stations when the argument is omitted.
+constexpr uint8_t MESH_MAX_AP_STATIONS = MAX_MESH_NODES + 2;
 MeshNode meshNodes[MAX_MESH_NODES];
 int meshNodeCount = 0;
 struct MeshDeviceCache {
@@ -1366,7 +1369,8 @@ void becomeLeader() {
   WiFi.setAutoReconnect(true);
   WiFi.softAPConfig(AP_IP, AP_GATEWAY, AP_SUBNET);
   const int apChannel = (WiFi.status() == WL_CONNECTED && WiFi.channel() > 0) ? WiFi.channel() : 1;
-  bool apStarted = WiFi.softAP(MESH_SSID, (strlen(MESH_PASS) >= 8) ? MESH_PASS : NULL, apChannel);
+  bool apStarted = WiFi.softAP(MESH_SSID, (strlen(MESH_PASS) >= 8) ? MESH_PASS : NULL,
+                               apChannel, 0, MESH_MAX_AP_STATIONS);
   if (!apStarted) {
     Serial.println("ERROR: SoftAP start failed; role will be retried.");
     localRole = ROLE_IDLE;

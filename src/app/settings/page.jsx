@@ -16,7 +16,6 @@ import {
   isVoiceAgentVisible,
   setVoiceAgentVisible,
 } from "@/lib/agentVisibility";
-import Loader from "@/components/Loader";
 import Toast from "@/components/Toast";
 import { DASHBOARD_SHORTCUTS, defaultShortcuts, readShortcuts, shortcutLabel, writeShortcuts } from "@/lib/dashboardShortcuts";
 import DeviceSessionsSection from '@/components/DeviceSessionsSection';
@@ -400,10 +399,8 @@ export default function SettingsPage() {
     );
   };
 
-  if (loading) return <Loader message="Loading settings..." />;
-
   return (
-    <div className="w-full min-h-screen bg-background text-text pt-16 sm:pt-20 pb-12 px-3.5 sm:px-6 lg:px-8">
+    <div className="w-full min-h-screen bg-background text-text pt-16 sm:pt-20 pb-12 px-3.5 sm:px-6 lg:px-8" aria-busy={loading}>
       <div className="max-w-3xl mx-auto space-y-4 sm:space-y-6">
         <header className="flex items-center gap-3 bg-card/60 backdrop-blur-xl border border-border p-4 sm:p-5 rounded-2xl shadow-xl">
           <div className="w-10 h-10 rounded-xl bg-accent-bg flex items-center justify-center text-accent border border-accent/20 shrink-0">

@@ -3,7 +3,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import dynamic from 'next/dynamic';
 import { supabase } from '@/lib/supabase';
-import Loader from '@/components/Loader';
 import OnboardingGuide from '@/components/OnboardingGuide';
 import Link from 'next/link';
 import { Download, FileText, HelpCircle, LoaderCircle, TrendingUp, X, RotateCw, Settings } from 'lucide-react';
@@ -377,15 +376,11 @@ export default function AnalyticsPage() {
     };
   }, [user]);
 
-  if (loading) {
-    return <Loader message="Analyzing power consumption..." />;
-  }
-
   // Helper to estimate device wattage based on name
   // (getDeviceWattage / getDeviceRunHoursToday are shared via ./helpers)
 
   // If there is no data, show an empty state
-  if (boards.length === 0 || devices.length === 0) {
+  if (!loading && (boards.length === 0 || devices.length === 0)) {
     return (
       <div className="relative w-full h-full">
         <div className="dashboard-container min-h-[70vh] flex flex-col justify-center items-center select-none animate-fade-up">

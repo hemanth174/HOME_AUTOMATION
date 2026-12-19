@@ -1,6 +1,7 @@
 'use client';
 
 import { Eye, EyeOff, LoaderCircle, LockKeyhole, Mail } from 'lucide-react';
+import Link from 'next/link';
 
 function GoogleIcon() {
   return (
@@ -32,16 +33,15 @@ function MicrosoftIcon() {
   );
 }
 
-function OAuthButton({ provider, label, icon, onClick, loading, oauthProvider }) {
+function OAuthButton({ provider, label, icon, onClick, disabled, oauthProvider }) {
   const isLoading = oauthProvider === provider;
-  const disabled = loading || Boolean(oauthProvider);
   return (
     <button
       type="button"
       onClick={onClick}
       disabled={disabled}
       aria-busy={isLoading}
-      className="login-provider-button flex items-center justify-center gap-3 w-full min-h-[48px] py-3 rounded-xl text-[15px] font-semibold border-[1.5px] border-border bg-card text-text transition-all hover:bg-card-alt hover:border-accent/40 active:scale-[0.99] cursor-pointer disabled:opacity-50 disabled:cursor-wait"
+      className="login-provider-button flex items-center justify-center gap-3 w-full min-h-[48px] py-3 rounded-xl text-[15px] font-semibold border-[1.5px] border-border bg-card text-text transition-all hover:bg-card-alt hover:border-accent/40 active:scale-[0.99] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
     >
       {isLoading ? <LoaderCircle className="h-5 w-5 animate-spin motion-reduce:animate-none" aria-hidden="true" /> : icon}
       <span>{isLoading ? `Opening ${label}…` : `Continue with ${label}`}</span>
@@ -49,7 +49,10 @@ function OAuthButton({ provider, label, icon, onClick, loading, oauthProvider })
   );
 }
 
-export default function LoginForm({ email, setEmail, password, setPassword, showPass, setShowPass, loading, oauthProvider, handleLogin, handleGoogleSignIn, handleGithubSignIn, handleMicrosoftSignIn, switchView }) {
+export default function LoginForm({ email, setEmail, password, setPassword, showPass, setShowPass, termsAccepted, setTermsAccepted, loading, oauthProvider, handleLogin, handleGoogleSignIn, handleGithubSignIn, handleMicrosoftSignIn, switchView }) {
+  const busy = loading || Boolean(oauthProvider);
+  const signInDisabled = !termsAccepted || busy;
+
   return <form className="login-form-panel flex flex-col gap-4" onSubmit={handleLogin} noValidate={false}>
     <div className="login-field-group flex flex-col gap-2 min-w-0">
       <label htmlFor="login-email" className="login-field-label text-xs font-extrabold tracking-wide text-text-muted">Email address</label>
@@ -66,12 +69,31 @@ export default function LoginForm({ email, setEmail, password, setPassword, show
         <button className="login-password-toggle flex h-10 w-10 shrink-0 items-center justify-center rounded-lg transition-all cursor-pointer" onClick={() => setShowPass(!showPass)} type="button" aria-label={showPass ? 'Hide password' : 'Show password'} aria-pressed={showPass}>{showPass ? <Eye size={19} /> : <EyeOff size={19} />}</button>
       </div>
     </div>
-    <button className="login-submit-button w-full min-h-[52px] py-3 rounded-xl text-[15px] font-bold bg-accent text-[var(--btn-text)] transition-all hover:bg-accent-hover active:translate-y-0 cursor-pointer shadow-gold-glow mt-1 disabled:opacity-60" type="submit" disabled={loading}>{loading ? 'Signing in...' : 'Sign In'}</button>
+    <div className="flex min-h-11 items-start gap-3 rounded-xl border border-border bg-input px-3.5 py-3 text-sm leading-relaxed text-text">
+      <input
+        id="login-terms"
+        name="termsAccepted"
+        type="checkbox"
+        checked={termsAccepted}
+        onChange={(event) => setTermsAccepted(event.target.checked)}
+        className="mt-0.5 size-5 shrink-0 cursor-pointer accent-(--accent) focus-visible:outline-2 focus-visible:outline-offset-2"
+        aria-labelledby="login-terms-label login-terms-link"
+        disabled={busy}
+        required
+      />
+      <span>
+        <label id="login-terms-label" className="cursor-pointer" htmlFor="login-terms">I accept the</label>{' '}
+        <Link id="login-terms-link" href="/terms-of-service" target="_blank" rel="noopener noreferrer" className="font-bold text-accent underline underline-offset-4">
+          Terms and Conditions
+        </Link>.
+      </span>
+    </div>
+    <button className="login-submit-button w-full min-h-[52px] py-3 rounded-xl text-[15px] font-bold bg-accent text-[var(--btn-text)] transition-all hover:bg-accent-hover active:translate-y-0 cursor-pointer shadow-gold-glow mt-1 disabled:opacity-60 disabled:cursor-not-allowed" type="submit" disabled={signInDisabled}>{loading ? 'Signing in...' : 'Sign In'}</button>
     <div className="login-divider relative my-2 text-center text-[10px] font-extrabold uppercase tracking-widest text-text-muted before:absolute before:top-1/2 before:left-0 before:h-px before:w-[40%] before:bg-border after:absolute after:top-1/2 after:right-0 after:h-px after:w-[40%] after:bg-border"><span>or</span></div>
     <div className="login-oauth-list flex flex-col gap-2.5">
-      <OAuthButton provider="google" label="Google" icon={<GoogleIcon />} onClick={handleGoogleSignIn} loading={loading} oauthProvider={oauthProvider} />
-      <OAuthButton provider="github" label="GitHub" icon={<GitHubIcon />} onClick={handleGithubSignIn} loading={loading} oauthProvider={oauthProvider} />
-      <OAuthButton provider="azure" label="Microsoft" icon={<MicrosoftIcon />} onClick={handleMicrosoftSignIn} loading={loading} oauthProvider={oauthProvider} />
+      <OAuthButton provider="google" label="Google" icon={<GoogleIcon />} onClick={handleGoogleSignIn} disabled={signInDisabled} oauthProvider={oauthProvider} />
+      <OAuthButton provider="github" label="GitHub" icon={<GitHubIcon />} onClick={handleGithubSignIn} disabled={signInDisabled} oauthProvider={oauthProvider} />
+      <OAuthButton provider="azure" label="Microsoft" icon={<MicrosoftIcon />} onClick={handleMicrosoftSignIn} disabled={signInDisabled} oauthProvider={oauthProvider} />
     </div>
     <div className="text-center mt-2 flex flex-col gap-1"><button className="bg-transparent min-h-[44px] px-4 text-[13px] font-bold text-accent hover:underline cursor-pointer inline-block mx-auto" type="button" onClick={() => switchView('forgot')}>Forgot password?</button><span className="text-[13px] text-text-muted">Don&apos;t have an account? <button className="bg-transparent min-h-[44px] px-1 font-bold text-accent hover:underline cursor-pointer" type="button" onClick={() => switchView('signup')}>Sign up</button></span></div>
   </form>;

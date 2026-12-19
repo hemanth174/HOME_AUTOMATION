@@ -9,6 +9,7 @@ import {
   ExternalLink,
   Headset,
   Inbox,
+  MessageSquareText,
   MoreHorizontal,
   Package,
   Radio,
@@ -28,6 +29,7 @@ const tabIcons = {
   orders: Inbox,
   users: UserCheck,
   support: Headset,
+  feedback: MessageSquareText,
   meetings: Video,
   hardware: Cpu,
   "mqtt-server": Radio,
@@ -76,6 +78,7 @@ export default function AdminNavigation({
           ]
         : []),
       ...(can("support") ? [{ id: "support", label: "Support tickets" }] : []),
+      ...(can("support") ? [{ id: "feedback", label: "Feedback" }] : []),
       ...(can("meetings")
         ? [{ id: "meetings", label: "Project meetings" }]
         : []),

@@ -1,0 +1,453 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VikaTech A7 Pocket Installation Guide - External Components</title>
+<style>
+@page { size: 74mm 105mm; margin: 0; }
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; background: #ecefed; color: #232b29; font-family: Arial, "Segoe UI", sans-serif; }
+body { font-size: 6.35pt; line-height: 1.18; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.page { position: relative; display: flex; flex-direction: column; width: 74mm; height: 105mm; margin: 5mm auto; padding: 5mm 4.5mm 8mm; overflow: hidden; background: #fff; page-break-after: always; break-after: page; }
+.page:last-child { page-break-after: auto; break-after: auto; }
+.page:before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 1mm; background: linear-gradient(90deg,#343d3b 0 30%,#219b91 30% 100%); }
+.head { display: flex; align-items: stretch; justify-content: space-between; min-height: 4.2mm; margin: 0 0 2.1mm; background: #343d3b; color: #fff; font-size: 4.7pt; letter-spacing: .04em; text-transform: uppercase; }
+.head strong { display: flex; align-items: center; padding: .8mm 1.3mm; color: #fff; font-size: 4.8pt; font-weight: 600; }
+.head span { display: flex; align-items: center; padding: .8mm 1.4mm; background: #219b91; color: #fff; font-size: 4.7pt; letter-spacing: .06em; }
+.foot { position: absolute; left: 4.5mm; right: 4.5mm; bottom: 3mm; display: flex; justify-content: space-between; padding-top: 1mm; border-top: .2mm solid #d9dedc; color: #6c7572; font-size: 4.9pt; letter-spacing: .02em; text-transform: uppercase; }
+.eyebrow { margin: 0 0 .8mm; color: #32827d; font-size: 5.4pt; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+h1,h2,h3,p { margin-top: 0; }
+h1 { margin-bottom: 1.5mm; color: #202927; font-size: 18pt; line-height: 1.02; letter-spacing: -.02em; }
+h2 { margin-bottom: 1.2mm; color: #24302e; font-size: 10.5pt; line-height: 1.08; letter-spacing: -.01em; }
+h3 { margin: 1.4mm 0 .7mm; color: #263431; font-size: 7.1pt; line-height: 1.1; }
+p { margin-bottom: 1.3mm; }
+.lede { margin-bottom: 1.5mm; color: #596562; font-size: 6.3pt; line-height: 1.18; }
+.small { font-size: 5.7pt; line-height: 1.16; }
+.tiny { font-size: 5.1pt; line-height: 1.13; }
+.muted { color: #687370; }
+.cover { padding: 7mm 5.5mm 8mm; }
+.cover-brand { color: #2f807d; font-size: 7.2pt; font-weight: 700; letter-spacing: .12em; }
+.cover-brand span { margin-left: 1mm; color: #626c69; font-size: 5pt; letter-spacing: .05em; font-weight: 400; }
+.cover-rule { width: 20mm; height: .8mm; margin: 2mm 0 3.5mm; background: linear-gradient(90deg,#4f7db7,#8770aa,#d88245,#399794); }
+.cover .eyebrow { color: #d07842; }
+.cover h1 { max-width: 60mm; font-size: 18pt; }
+.cover .subtitle { max-width: 62mm; margin-bottom: 1mm; color: #596462; font-size: 6.7pt; line-height: 1.18; }
+.hero { display: block; width: 100%; height: 38mm; margin: .5mm 0; }
+.cover-meta { margin: .7mm 0 1mm; color: #677270; font-size: 4.8pt; letter-spacing: .03em; }
+.cover-note { margin-top: auto; padding: 1.5mm 1.8mm; border-left: .8mm solid #cf7458; background: #fbf0eb; color: #3d3933; }
+.cover-note strong { display: block; margin-bottom: .35mm; color: #8c493a; font-size: 5.2pt; letter-spacing: .04em; text-transform: uppercase; }
+.cover-note p { margin: 0; font-size: 5.7pt; line-height: 1.14; }
+.cover-footer { margin: 1mm 0 0; color: #687370; font-size: 4.9pt; line-height: 1.12; }
+.cover-foot { left: 5.5mm; right: 5.5mm; }
+.callout { margin: 1.4mm 0; padding: 1.2mm 1.6mm; border-left: .8mm solid #399794; background: #eef6f5; color: #313b39; }
+.callout strong { display: block; margin-bottom: .3mm; color: #265d5a; font-size: 5.3pt; letter-spacing: .02em; text-transform: uppercase; }
+.callout p:last-child { margin-bottom: 0; }
+.callout.warn { border-left-color: #d18148; background: #fbf3e9; }
+.callout.warn strong { color: #80511f; }
+.accent-blue h2,.accent-blue .eyebrow { color:#456fa8; }
+.accent-orange h2,.accent-orange .eyebrow { color:#b96834; }
+.accent-violet h2,.accent-violet .eyebrow { color:#77609f; }
+.accent-cyan h2,.accent-cyan .eyebrow { color:#368897; }
+.accent-gold h2,.accent-gold .eyebrow { color:#99741e; }
+.accent-amber h2,.accent-amber .eyebrow { color:#ad7622; }
+.accent-red h2,.accent-red .eyebrow { color:#ad514d; }
+.accent-coral h2,.accent-coral .eyebrow { color:#ad5c4b; }
+.accent-blue .callout { border-left-color:#4f7db7; background:#eff4fb; }
+.accent-violet .callout { border-left-color:#8770aa; background:#f3eff8; }
+.accent-cyan .callout { border-left-color:#4797aa; background:#edf6f8; }
+.parts-list { display:grid; gap:.9mm; margin:1mm 0; padding:0; list-style:none; }
+.parts-list li { display:grid; grid-template-columns:4mm 1fr; gap:1mm; align-items:start; margin:0; color:#606b68; font-size:5.75pt; line-height:1.12; }
+.parts-list b { display:inline-flex; width:3.5mm; height:3.5mm; border:.25mm solid #539995; border-radius:50%; align-items:center; justify-content:center; color:#347e7b; font-size:5pt; }
+.parts-list strong { color:#293633; }
+.component-svg { display:block; width:100%; height:37mm; margin:.4mm 0 .8mm; }
+.fitment-svg { display:block; width:100%; height:39mm; margin:.3mm 0 .8mm; }
+.fitment-svg .sk-label { font-size:15px; font-weight:700; }
+.fitment-svg .sk-small { display:none; }
+.caption { margin:.2mm 0 .8mm; color:#687370; font-size:5.2pt; line-height:1.12; text-align:center; }
+.mini-note { margin:1mm 0; padding:1.2mm 1.5mm; border:.2mm solid #d9dfdc; background:#fbfcfb; }
+.mini-note strong { display:block; margin-bottom:.3mm; color:#2e5d65; font-size:5.3pt; text-transform:uppercase; }
+.mini-note p { margin:0; font-size:5.8pt; line-height:1.14; color:#4e5b57; }
+.checklist { margin:.7mm 0 0; padding:0; list-style:none; }
+.checklist li { position:relative; margin:0 0 1.1mm; padding-left:3.2mm; font-size:5.9pt; line-height:1.14; }
+.checklist li:before { content:""; position:absolute; left:.1mm; top:.25mm; width:1.8mm; height:1.8mm; border:.25mm solid #71807c; }
+.table { width:100%; border-collapse:collapse; margin:1mm 0; font-size:5.35pt; line-height:1.12; }
+.table th { padding:.7mm .8mm; background:#e9efed; color:#34413f; text-align:left; font-size:4.9pt; letter-spacing:.01em; text-transform:uppercase; vertical-align:top; }
+.table td { padding:.85mm .8mm; border-bottom:.2mm solid #d7dcdb; vertical-align:top; }
+.table td:first-child { width:33%; font-weight:600; color:#384441; }
+.record td { height:6mm; }
+.refs { margin-top:1mm; color:#596562; }
+.step-list { display:grid; gap:2mm; margin:2mm 0; }
+.step-list > div { display:grid; grid-template-columns:5mm 1fr; gap:1.2mm; align-items:start; }
+.step-list b { display:flex; width:4.2mm; height:4.2mm; border-radius:50%; align-items:center; justify-content:center; color:#fff; background:#3b807d; font-size:5.7pt; }
+.step-list p { margin:0; font-size:6pt; line-height:1.16; }
+.step-list strong { color:#273330; }
+.arrow { fill:none; stroke:#535d5a; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; }
+.pencil { fill:#fbfbfa; stroke:#555b59; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+.pencil-ghost { fill:none; stroke:#969b99; stroke-width:.9; opacity:.72; stroke-linecap:round; stroke-linejoin:round; }
+.pencil-dark { fill:#e3e5e3; stroke:#555b59; stroke-width:1.6; stroke-linejoin:round; }
+.hatch { fill:none; stroke:#737977; stroke-width:.75; opacity:.78; stroke-linecap:round; }
+.sketch-cover .pencil,.sketch-cover .pencil-ghost,.sketch-cover .pencil-dark,.sketch-cover .hatch { filter:url(#pencil-cover); }
+.sketch-esp32 .pencil,.sketch-esp32 .pencil-ghost,.sketch-esp32 .pencil-dark,.sketch-esp32 .hatch { filter:url(#pencil-esp32); }
+.sketch-relay .pencil,.sketch-relay .pencil-ghost,.sketch-relay .pencil-dark,.sketch-relay .hatch { filter:url(#pencil-relay); }
+.sketch-opto .pencil,.sketch-opto .pencil-ghost,.sketch-opto .pencil-dark,.sketch-opto .hatch { filter:url(#pencil-opto); }
+.sketch-supply .pencil,.sketch-supply .pencil-ghost,.sketch-supply .pencil-dark,.sketch-supply .hatch { filter:url(#pencil-supply); }
+.sketch-switch .pencil,.sketch-switch .pencil-ghost,.sketch-switch .pencil-dark,.sketch-switch .hatch { filter:url(#pencil-switch); }
+.sketch-lamp .pencil,.sketch-lamp .pencil-ghost,.sketch-lamp .pencil-dark,.sketch-lamp .hatch { filter:url(#pencil-lamp); }
+.sketch-ac .pencil,.sketch-ac .pencil-ghost,.sketch-ac .pencil-dark,.sketch-ac .hatch { filter:url(#pencil-ac); }
+.sketch-fit .pencil,.sketch-fit .pencil-ghost,.sketch-fit .pencil-dark,.sketch-fit .hatch { filter:url(#pencil-fit); }
+.sketch-cover .hue-blue { fill:#deebfb; stroke:#5278ac; }
+.sketch-cover .hue-violet { fill:#efe8f7; stroke:#8068a4; }
+.sketch-cover .hue-orange { fill:#f9e5d7; stroke:#b96938; }
+.sketch-cover .hue-teal { fill:#dcefed; stroke:#438b88; }
+.sketch-esp32 .pencil-dark { fill:#deebfb; stroke:#5278ac; }
+.sketch-esp32 .hatch { stroke:#5278ac; }
+.sketch-relay .pencil-dark { fill:#f9e5d7; stroke:#b96938; }
+.sketch-relay .hatch { stroke:#b96938; }
+.sketch-opto .pencil-dark { fill:#efe8f7; stroke:#8068a4; }
+.sketch-opto .hatch { stroke:#8068a4; }
+.sketch-supply .pencil-dark { fill:#dcefed; stroke:#438b88; }
+.sketch-supply .hatch { stroke:#438b88; }
+.sketch-switch .pencil-dark { fill:#fff0c9; stroke:#aa8429; }
+.sketch-switch .hatch { stroke:#aa8429; }
+.sketch-lamp .colored-lamp { fill:#fff0b4; stroke:#b5892e; }
+.sketch-lamp .pencil-dark { fill:#ffdf89; stroke:#ae7e23; }
+.sketch-lamp .hatch { stroke:#ae7e23; }
+.sketch-ac .pencil-dark { fill:#f5e0dc; stroke:#aa5c58; }
+.sketch-fit .pencil-dark { fill:#deebfb; stroke:#5278ac; }
+@media print { html,body{width:74mm;background:#fff}.page{margin:0;box-shadow:none} }
+</style></head><body>
+<section class="page cover accent-teal">
+  <div class="cover-brand">VIKATECH <span>HARDWARE BOX GUIDE</span></div>
+  <div class="cover-rule"></div>
+  <p class="eyebrow">A7 pocket booklet</p>
+  <h1>External<br>components</h1>
+  <p class="subtitle">Quick identification, fitment and safety checks for your VikaTech hardware.</p>
+  <svg class="hero sketch-cover" viewBox="0 0 620 300" role="img" aria-label="Pencil sketch of a control enclosure with separate controller, relay, feedback and power modules">
+      <defs><marker id="coverArrow" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6" fill="none" stroke="#4e5553" stroke-width="1.5"/></marker><filter id="pencil-cover" x="-5%" y="-5%" width="110%" height="110%" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency=".075 .16" numOctaves="1" seed="11" result="grain"/><feDisplacementMap in="SourceGraphic" in2="grain" scale="1.1" xChannelSelector="R" yChannelSelector="G"/></filter></defs>
+      <g>
+        <path class="pencil-ghost" d="M64 217 L288 109 L559 165 L335 278 Z" transform="translate(1.5 .8)"/>
+        <path class="pencil" d="M64 215 L288 106 L559 162 L335 273 Z"/>
+        <path class="pencil" d="M64 215 L64 231 L335 290 L335 273 Z"/>
+        <path class="pencil" d="M335 273 L335 290 L559 179 L559 162 Z"/>
+        <path class="pencil-ghost" d="M79 222 L288 121 L542 172" transform="translate(0 2)"/>
+        <path class="pencil hue-violet" d="M107 192 L207 143 L328 168 L228 218 Z"/>
+        <path class="pencil hue-violet" d="M107 192 L107 199 L228 226 L228 218 Z"/>
+        <path class="pencil" d="M228 218 L228 226 L328 175 L328 168 Z"/>
+        <path class="pencil-dark hue-blue" d="M161 174 L201 154 L259 166 L220 186 Z"/>
+        <path class="pencil" d="M161 174 L161 184 L220 197 L220 186 Z"/>
+        <path class="pencil" d="M220 186 L220 197 L259 176 L259 166 Z"/>
+        <path class="hatch" d="M169 177 L207 158 M174 181 L212 162 M182 183 L220 165"/>
+        <path class="pencil hue-orange" d="M342 194 L415 158 L500 176 L427 213 Z"/>
+        <path class="pencil hue-orange" d="M342 194 L342 201 L427 221 L427 213 Z"/>
+        <path class="pencil" d="M427 213 L427 221 L500 184 L500 176 Z"/>
+        <path class="pencil-dark hue-orange" d="M373 183 L411 164 L453 173 L415 193 Z"/>
+        <path class="pencil" d="M373 183 L373 202 L415 212 L415 193 Z"/>
+        <path class="pencil" d="M415 193 L415 212 L453 192 L453 173 Z"/>
+        <path class="pencil hue-teal" d="M232 81 L311 42 L403 61 L324 101 Z"/>
+        <path class="pencil hue-teal" d="M232 81 L232 89 L324 109 L324 101 Z"/>
+        <path class="pencil" d="M324 101 L324 109 L403 69 L403 61 Z"/>
+        <path class="pencil-dark hue-teal" d="M255 75 L299 53 L358 65 L314 88 Z"/>
+        <path class="pencil" d="M255 75 L255 86 L314 99 L314 88 Z"/>
+        <path class="pencil" d="M314 88 L314 99 L358 76 L358 65 Z"/>
+        <path class="hatch" d="M266 78 L308 57 M272 81 L314 60 M278 84 L320 63"/>
+        <path class="pencil-ghost" d="M72 209 L288 103 L557 157" transform="translate(.5 -1)"/>
+        <g stroke="#5b625f" stroke-width="1.4" fill="none" marker-end="url(#coverArrow)">
+          <path d="M111 109 L180 156"/><path d="M483 112 L431 165"/><path d="M76 155 L131 185"/><path d="M509 235 L467 201"/>
+        </g>
+        <text class="sk-label" x="35" y="101">ESP32</text>
+        <text class="sk-label" x="462" y="104">RELAY</text>
+        <text class="sk-label" x="19" y="151">FEEDBACK</text>
+        <text class="sk-label" x="484" y="248">5 V SUPPLY</text>
+        <text class="sk-small" x="190" y="291">PENCIL ASSEMBLY SKETCH - PLACEMENT IS NOT TO SCALE</text>
+      </g>
+    </svg>
+  <div class="cover-meta">PENCIL SKETCHES | COMPONENT GUIDE | EDITION 1.2</div>
+  <div class="cover-note"><strong>Before any AC connection</strong><p>This booklet does not show terminal-to-terminal wiring. A qualified electrician must verify the exact parts and approved circuit before mains work.</p></div>
+  <div class="cover-footer">Illustrations show component families. Purchased model markings and datasheets control.</div>
+  <div class="foot cover-foot"><span>VIKATECH | QUICK GUIDE</span><span>1 / 24</span></div>
+</section>
+<section class="page accent-coral"><div class="head"><strong>02 / Read first</strong><span>VIKATECH</span></div><p class="eyebrow">Read first</p><h2>Use this safely</h2>
+<p class="lede">The supplied hand sketch identifies component types, but is not a verified wiring schedule.</p>
+<div class="callout warn"><strong>Do not wire from the sketch</strong><p>It does not verify models, ratings, protection, conductor sizes, clearances or which switch contacts carry mains.</p></div>
+<ul class="checklist"><li>Disconnect the supply.</li><li>Have an electrician verify the assembly is de-energised.</li><li>Use the exact part datasheet and approved schematic.</li><li>Stop if any rating or label is unclear.</li></ul><div class="foot"><span>HARDWARE BOX GUIDE</span><span>2 / 24</span></div></section>
+<section class="page accent-teal"><div class="head"><strong>03 / Parts checklist</strong><span>VIKATECH</span></div><p class="eyebrow">Parts checklist</p><h2>Identify each part</h2>
+<ul class="parts-list">
+<li><b>1</b><span><strong>ESP32 controller</strong> - exact version not marked.</span></li>
+<li><b>2</b><span><strong>Relay module</strong> - ratings unknown.</span></li>
+<li><b>3</b><span><strong>Opto feedback module</strong> - input and isolation to confirm.</span></li>
+<li><b>4</b><span><strong>External 5 V supply</strong> - model not identified.</span></li>
+<li><b>5</b><span><strong>Physical switch</strong> - NC, COM and NO shown.</span></li>
+<li><b>6</b><span><strong>Lamp and holder</strong> - load rating unknown.</span></li>
+<li><b>7</b><span><strong>AC supply terminals</strong> - electrician only.</span></li>
+</ul><div class="foot"><span>HARDWARE BOX GUIDE</span><span>3 / 24</span></div></section>
+<section class="page accent-blue"><div class="head"><strong>04 / Prepare</strong><span>VIKATECH</span></div><p class="eyebrow">Before fitting</p><h2>Record the exact model</h2>
+<p class="lede">Check the printing on every purchased module. Similar-looking boards may have different pin orders or ratings.</p>
+<ul class="checklist"><li>Write down make, model and revision.</li><li>Keep datasheets with the approved enclosure plan.</li><li>Prepare insulated mounting hardware and cable strain relief.</li><li>Do not remove covers from power supplies.</li></ul>
+<div class="callout"><strong>Keep near the work area</strong><p>Approved schematic, firmware pin schedule and electrician contact.</p></div><div class="foot"><span>HARDWARE BOX GUIDE</span><span>4 / 24</span></div></section>
+<section class="page accent-blue"><div class="head"><strong>05 / Controller</strong><span>VIKATECH</span></div><p class="eyebrow">Component 01</p><h2>ESP32 controller</h2>
+<p class="lede">Common development-board form. Layout and connectors vary by model.</p>
+<svg viewBox="0 0 320 190" role="img" aria-label="Pencil sketch of an ESP32 development board with arrows to the antenna, module shield, USB connector and pin headers" class="sketch-esp32 component-svg">
+          <defs><marker id="espA" markerWidth="7" markerHeight="7" refX="5.5" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6" fill="none" stroke="#525a57" stroke-width="1.3"/></marker><filter id="pencil-esp32" x="-5%" y="-5%" width="110%" height="110%" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency=".075 .16" numOctaves="1" seed="11" result="grain"/><feDisplacementMap in="SourceGraphic" in2="grain" scale="1.1" xChannelSelector="R" yChannelSelector="G"/></filter></defs>
+          <path class="pencil-ghost" d="M42 113 L144 61 L278 87 L177 140 Z" transform="translate(1.3 1)"/>
+          <path class="pencil" d="M42 111 L144 58 L278 84 L177 137 Z"/>
+          <path class="pencil" d="M42 111 L42 126 L177 154 L177 137 Z"/>
+          <path class="pencil" d="M177 137 L177 154 L278 100 L278 84 Z"/>
+          <path class="pencil-dark" d="M91 100 L160 65 L228 78 L159 114 Z"/>
+          <path class="pencil" d="M91 100 L91 112 L159 128 L159 114 Z"/>
+          <path class="pencil" d="M159 114 L159 128 L228 91 L228 78 Z"/>
+          <path class="hatch" d="M104 99 L168 67 M109 103 L174 71 M115 106 L180 74 M121 109 L186 77 M127 112 L192 80"/>
+          <path class="pencil" d="M251 82 L264 79 L264 93 L251 96 Z"/>
+          <path class="pencil" d="M49 111 L62 104 M49 117 L63 110 M49 123 L63 116 M72 124 L85 117 M72 130 L85 123 M72 136 L85 129"/>
+          <path class="pencil" d="M191 141 L204 134 M191 147 L204 140 M214 129 L227 122 M214 135 L227 128"/>
+          <path class="pencil" d="M274 87 L290 90 L290 104 L278 100"/>
+          <path class="pencil-ghost" d="M44 109 L144 56 L279 82" transform="translate(-.4 -1)"/>
+          <g class="arrow" marker-end="url(#espA)">
+            <path d="M84 34 L112 91"/><path d="M176 27 L172 63"/><path d="M283 53 L282 86"/><path d="M75 171 L80 134"/>
+          </g>
+          <text class="sk-label" x="36" y="28">Antenna end</text>
+          <text class="sk-label" x="151" y="21">Module shield</text>
+          <text class="sk-label" x="264" y="47">USB</text>
+          <text class="sk-label" x="39" y="183">Pin headers</text>
+        </svg>
+<p class="caption">Arrow labels: antenna end, shield, USB and pin headers.</p><div class="foot"><span>HARDWARE BOX GUIDE</span><span>5 / 24</span></div></section>
+<section class="page accent-blue"><div class="head"><strong>06 / Controller check</strong><span>VIKATECH</span></div><p class="eyebrow">Fit and check</p><h2>Controller board</h2>
+<ul class="checklist"><li>Use maker-approved holes or a carrier.</li><li>Keep the antenna area clear as specified.</li><li>Match signal pins to the approved firmware schedule.</li></ul>
+<div class="callout accent-blue"><strong>GPIO rule</strong><p>Do not drive a relay coil directly from an ESP32 GPIO. Confirm the relay input accepts the controller's logic level.</p></div><div class="foot"><span>HARDWARE BOX GUIDE</span><span>6 / 24</span></div></section>
+<section class="page accent-orange"><div class="head"><strong>07 / Relay module</strong><span>VIKATECH</span></div><p class="eyebrow">Component 02</p><h2>Relay module</h2>
+<p class="lede">The drawing identifies common control and contact features.</p>
+<svg viewBox="0 0 320 190" role="img" aria-label="Pencil sketch of a relay board with arrows to the relay body, screw terminals and control header" class="sketch-relay component-svg">
+          <defs><marker id="relA" markerWidth="7" markerHeight="7" refX="5.5" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6" fill="none" stroke="#525a57" stroke-width="1.3"/></marker><filter id="pencil-relay" x="-5%" y="-5%" width="110%" height="110%" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency=".075 .16" numOctaves="1" seed="11" result="grain"/><feDisplacementMap in="SourceGraphic" in2="grain" scale="1.1" xChannelSelector="R" yChannelSelector="G"/></filter></defs>
+          <path class="pencil-ghost" d="M34 120 L140 66 L286 93 L180 148 Z" transform="translate(1 1.2)"/>
+          <path class="pencil" d="M34 118 L140 63 L286 90 L180 145 Z"/>
+          <path class="pencil" d="M34 118 L34 131 L180 162 L180 145 Z"/>
+          <path class="pencil" d="M180 145 L180 162 L286 105 L286 90 Z"/>
+          <path class="pencil-dark" d="M96 99 L140 76 L200 88 L155 112 Z"/>
+          <path class="pencil" d="M96 99 L96 126 L155 139 L155 112 Z"/>
+          <path class="pencil" d="M155 112 L155 139 L200 114 L200 88 Z"/>
+          <path class="hatch" d="M105 103 L147 81 M107 109 L150 87 M108 115 L151 93"/>
+          <path class="pencil" d="M224 100 L242 91 L274 97 L256 107 Z"/>
+          <path class="pencil" d="M224 100 L224 122 L256 129 L256 107 Z"/>
+          <path class="pencil" d="M256 107 L256 129 L274 119 L274 97 Z"/>
+          <circle class="pencil" cx="233" cy="105" r="2.8"/><circle class="pencil" cx="245" cy="103" r="2.8"/><circle class="pencil" cx="259" cy="101" r="2.8"/>
+          <path class="pencil" d="M51 120 L62 114 M52 125 L63 119 M72 124 L83 118 M73 129 L84 123"/>
+          <path class="pencil-ghost" d="M36 117 L141 61 L287 88" transform="translate(-.5 -1)"/>
+          <g class="arrow" marker-end="url(#relA)">
+            <path d="M75 40 L117 89"/><path d="M250 48 L249 95"/><path d="M71 167 L76 124"/>
+          </g>
+          <text class="sk-label" x="37" y="34">Relay body</text>
+          <text class="sk-label" x="219" y="40">Contact side</text>
+          <text class="sk-label" x="38" y="180">Control header</text>
+        </svg>
+<p class="caption">Arrows identify the relay body, contact side and control header.</p><div class="foot"><span>HARDWARE BOX GUIDE</span><span>7 / 24</span></div></section>
+<section class="page accent-orange"><div class="head"><strong>08 / Relay check</strong><span>VIKATECH</span></div><p class="eyebrow">Fit and check</p><h2>Relay ratings</h2>
+<ul class="checklist"><li>Mount by the maker's approved method.</li><li>Identify control and contact sides from markings.</li><li>Have an electrician check voltage, current, load type and protection.</li></ul>
+<div class="callout warn"><strong>Ratings matter</strong><p>Do not choose relay contacts from appearance alone.</p></div><div class="foot"><span>HARDWARE BOX GUIDE</span><span>8 / 24</span></div></section>
+<section class="page accent-violet"><div class="head"><strong>09 / Feedback module</strong><span>VIKATECH</span></div><p class="eyebrow">Component 03</p><h2>Opto feedback module</h2>
+<p class="lede">The sketch marks an input, isolation part and logic output.</p>
+<svg viewBox="0 0 320 190" role="img" aria-label="Pencil sketch of an optocoupler feedback board with arrows to the input terminals, isolation component and logic output" class="sketch-opto component-svg">
+          <defs><marker id="optoA" markerWidth="7" markerHeight="7" refX="5.5" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6" fill="none" stroke="#525a57" stroke-width="1.3"/></marker><filter id="pencil-opto" x="-5%" y="-5%" width="110%" height="110%" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency=".075 .16" numOctaves="1" seed="11" result="grain"/><feDisplacementMap in="SourceGraphic" in2="grain" scale="1.1" xChannelSelector="R" yChannelSelector="G"/></filter></defs>
+          <path class="pencil-ghost" d="M37 117 L144 62 L285 89 L177 145 Z" transform="translate(1 1)"/>
+          <path class="pencil" d="M37 115 L144 59 L285 86 L177 142 Z"/>
+          <path class="pencil" d="M37 115 L37 129 L177 159 L177 142 Z"/>
+          <path class="pencil" d="M177 142 L177 159 L285 101 L285 86 Z"/>
+          <path class="pencil-dark" d="M136 95 L160 82 L197 89 L173 102 Z"/>
+          <path class="pencil" d="M136 95 L136 119 L173 127 L173 102 Z"/>
+          <path class="pencil" d="M173 102 L173 127 L197 114 L197 89 Z"/>
+          <path class="hatch" d="M144 98 L168 86 M145 104 L169 92 M146 110 L170 98"/>
+          <path class="pencil" d="M111 87 L111 123 M116 85 L116 124"/>
+          <path class="pencil" d="M50 117 L64 110 L86 114 L72 122 Z"/>
+          <path class="pencil" d="M50 117 L50 136 L72 141 L72 122 Z"/>
+          <path class="pencil" d="M72 122 L72 141 L86 133 L86 114 Z"/>
+          <circle class="pencil" cx="59" cy="123" r="2.5"/><circle class="pencil" cx="69" cy="125" r="2.5"/>
+          <path class="pencil" d="M225 99 L238 92 L262 96 L249 104 Z"/>
+          <path class="pencil" d="M225 99 L225 118 L249 123 L249 104 Z"/>
+          <path class="pencil" d="M249 104 L249 123 L262 116 L262 96 Z"/>
+          <circle class="pencil" cx="233" cy="105" r="2.4"/><circle class="pencil" cx="243" cy="107" r="2.4"/>
+          <g class="arrow" marker-end="url(#optoA)">
+            <path d="M65 40 L64 111"/><path d="M177 32 L169 82"/><path d="M252 47 L248 92"/>
+          </g>
+          <text class="sk-label" x="31" y="33">Input</text>
+          <text class="sk-label" x="147" y="25">Isolation part</text>
+          <text class="sk-label" x="237" y="41">Logic output</text>
+          <text class="sk-small" x="112" y="176">Do not bridge the barrier</text>
+        </svg>
+<p class="caption">Arrows label the module features; they do not show wiring.</p><div class="foot"><span>HARDWARE BOX GUIDE</span><span>9 / 24</span></div></section>
+<section class="page accent-violet"><div class="head"><strong>10 / Feedback check</strong><span>VIKATECH</span></div><p class="eyebrow">Fit and check</p><h2>Preserve isolation</h2>
+<ul class="checklist"><li>Confirm rated input side and output type.</li><li>Check the exact isolation specification.</li><li>Keep the separation boundary clear.</li><li>Do not bridge it with hardware or conductors.</li></ul>
+<div class="callout accent-violet"><strong>Stop if unclear</strong><p>Ask the module maker or project engineer before fitting or powering it.</p></div><div class="foot"><span>HARDWARE BOX GUIDE</span><span>10 / 24</span></div></section>
+<section class="page accent-cyan"><div class="head"><strong>11 / 5 V supply</strong><span>VIKATECH</span></div><p class="eyebrow">Component 04</p><h2>External 5 V supply</h2>
+<p class="lede">The sketch notes 5 V, but does not identify the supply model.</p>
+<svg viewBox="0 0 320 190" role="img" aria-label="Pencil sketch of an enclosed 5 volt power supply with arrows to its input side and DC output terminals" class="sketch-supply component-svg">
+          <defs><marker id="psuA" markerWidth="7" markerHeight="7" refX="5.5" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6" fill="none" stroke="#525a57" stroke-width="1.3"/></marker><filter id="pencil-supply" x="-5%" y="-5%" width="110%" height="110%" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency=".075 .16" numOctaves="1" seed="11" result="grain"/><feDisplacementMap in="SourceGraphic" in2="grain" scale="1.1" xChannelSelector="R" yChannelSelector="G"/></filter></defs>
+          <path class="pencil-ghost" d="M52 91 L158 37 L270 59 L164 115 Z" transform="translate(1.2 1)"/>
+          <path class="pencil" d="M52 89 L158 34 L270 56 L164 112 Z"/>
+          <path class="pencil" d="M52 89 L52 132 L164 156 L164 112 Z"/>
+          <path class="pencil" d="M164 112 L164 156 L270 99 L270 56 Z"/>
+          <path class="pencil-ghost" d="M63 91 L159 42 L259 62" transform="translate(-.5 -1)"/>
+          <path class="hatch" d="M74 103 L74 135 M82 99 L82 137 M90 95 L90 139 M98 92 L98 141 M106 88 L106 143"/>
+          <path class="pencil" d="M224 75 L243 65 L258 68 L239 79 Z"/>
+          <path class="pencil" d="M224 75 L224 97 L239 100 L239 79 Z"/>
+          <path class="pencil" d="M239 79 L239 100 L258 90 L258 68 Z"/>
+          <circle class="pencil" cx="231" cy="82" r="2.5"/><circle class="pencil" cx="249" cy="79" r="2.5"/>
+          <g class="arrow" marker-end="url(#psuA)">
+            <path d="M80 36 L82 89"/><path d="M265 131 L248 92"/>
+          </g>
+          <text class="sk-label" x="34" y="29">Supply input</text>
+          <text class="sk-label" x="231" y="148">5 V DC output</text>
+          <text class="sk-small" x="81" y="171">Check input rating, polarity and current capacity</text>
+        </svg>
+<p class="caption">Arrows label the supply input and 5 V DC output.</p><div class="foot"><span>HARDWARE BOX GUIDE</span><span>11 / 24</span></div></section>
+<section class="page accent-cyan"><div class="head"><strong>12 / Supply check</strong><span>VIKATECH</span></div><p class="eyebrow">Fit and check</p><h2>Power supply</h2>
+<ul class="checklist"><li>Verify exact model and input type.</li><li>Check output voltage, polarity and current capacity.</li><li>Compare with the approved low-voltage design.</li><li>Keep any mains input for electrician review.</li></ul>
+<div class="callout warn"><strong>Do not open the supply</strong><p>Use its enclosure and mounting instructions.</p></div><div class="foot"><span>HARDWARE BOX GUIDE</span><span>12 / 24</span></div></section>
+<section class="page accent-gold"><div class="head"><strong>13 / Physical switch</strong><span>VIKATECH</span></div><p class="eyebrow">Component 05</p><h2>Physical switch</h2>
+<p class="lede">The project sketch labels NC, COM and NO.</p>
+<svg viewBox="0 0 320 160" role="img" aria-label="Pencil sketch of a three-terminal changeover switch with arrows to NC, COM and NO as marked in the supplied sketch" class="sketch-switch component-svg">
+          <defs><marker id="swA" markerWidth="7" markerHeight="7" refX="5.5" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6" fill="none" stroke="#525a57" stroke-width="1.3"/></marker><filter id="pencil-switch" x="-5%" y="-5%" width="110%" height="110%" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency=".075 .16" numOctaves="1" seed="11" result="grain"/><feDisplacementMap in="SourceGraphic" in2="grain" scale="1.1" xChannelSelector="R" yChannelSelector="G"/></filter></defs>
+          <path class="pencil-ghost" d="M66 91 L180 68 L249 82 L135 107 Z" transform="translate(1 1)"/>
+          <path class="pencil" d="M66 89 L180 65 L249 79 L135 104 Z"/>
+          <path class="pencil" d="M66 89 L66 115 L135 130 L135 104 Z"/>
+          <path class="pencil" d="M135 104 L135 130 L249 104 L249 79 Z"/>
+          <path class="pencil-dark" d="M111 83 L170 71 L210 79 L150 92 Z"/>
+          <path class="pencil" d="M111 83 L111 98 L150 107 L150 92 Z"/>
+          <path class="pencil" d="M150 92 L150 107 L210 93 L210 79 Z"/>
+          <path class="pencil" d="M81 113 L82 145 M143 127 L144 150 M231 105 L232 137"/>
+          <circle class="pencil" cx="82" cy="145" r="4"/><circle class="pencil" cx="144" cy="150" r="4"/><circle class="pencil" cx="232" cy="137" r="4"/>
+          <path class="hatch" d="M72 94 L128 106 M75 98 L131 110 M191 75 L238 85"/>
+          <g class="arrow" marker-end="url(#swA)">
+            <path d="M47 144 L78 145"/><path d="M143 143 L144 150"/><path d="M270 131 L235 137"/><path d="M249 37 L198 73"/>
+          </g>
+          <text class="sk-label" x="19" y="150">NC</text>
+          <text class="sk-label" x="119" y="158">COM</text>
+          <text class="sk-label" x="269" y="140">NO</text>
+          <text class="sk-label" x="246" y="30">Actuator</text>
+        </svg>
+<p class="caption">Arrows label the actuator and marked contacts.</p><div class="foot"><span>HARDWARE BOX GUIDE</span><span>13 / 24</span></div></section>
+<section class="page accent-gold"><div class="head"><strong>14 / Switch check</strong><span>VIKATECH</span></div><p class="eyebrow">Fit and check</p><h2>Switch contacts</h2>
+<ul class="checklist"><li>Use the exact switch datasheet.</li><li>Confirm the approved contact roles.</li><li>Verify whether the switch is mains-rated or isolated low-voltage.</li><li>Secure using the intended fixing points.</li></ul>
+<div class="callout warn"><strong>Do not infer wiring</strong><p>NC, COM and NO labels do not show how this project is connected.</p></div><div class="foot"><span>HARDWARE BOX GUIDE</span><span>14 / 24</span></div></section>
+<section class="page accent-amber"><div class="head"><strong>15 / Lamp and holder</strong><span>VIKATECH</span></div><p class="eyebrow">Component 06</p><h2>Lamp and holder</h2>
+<p class="lede">The drawing represents a lamp load and holder; ratings are not specified.</p>
+<svg viewBox="0 0 320 160" role="img" aria-label="Pencil sketch of a lamp bulb and holder with arrows to the bulb and holder" class="sketch-lamp component-svg">
+          <defs><marker id="lampA" markerWidth="7" markerHeight="7" refX="5.5" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6" fill="none" stroke="#525a57" stroke-width="1.3"/></marker><filter id="pencil-lamp" x="-5%" y="-5%" width="110%" height="110%" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency=".075 .16" numOctaves="1" seed="11" result="grain"/><feDisplacementMap in="SourceGraphic" in2="grain" scale="1.1" xChannelSelector="R" yChannelSelector="G"/></filter></defs>
+          <path class="pencil-ghost" d="M128 30 C98 30 81 51 84 75 C86 91 100 99 107 112 L149 112 C156 99 170 91 172 75 C175 51 158 30 128 30 Z" transform="translate(1 1)"/>
+          <path class="pencil colored-lamp" d="M128 28 C98 28 81 49 84 73 C86 89 100 97 107 110 L149 110 C156 97 170 89 172 73 C175 49 158 28 128 28 Z"/>
+          <path class="pencil" d="M107 110 L149 110 L146 121 L110 121 Z"/>
+          <path class="pencil" d="M110 121 L146 121 L144 132 L112 132 Z"/>
+          <path class="pencil" d="M112 132 L144 132 L141 141 L115 141 Z"/>
+          <path class="pencil-dark" d="M95 144 L161 144 L170 153 L86 153 Z"/>
+          <path class="pencil" d="M86 153 L86 159 L170 159 L170 153 Z"/>
+          <path class="hatch" d="M96 47 C108 35 147 35 160 48 M100 57 C114 48 144 48 156 58 M112 86 L120 100 M128 84 L128 102 M145 85 L137 101"/>
+          <g class="arrow" marker-end="url(#lampA)"><path d="M44 47 L91 57"/><path d="M231 137 L160 148"/></g>
+          <text class="sk-label" x="17" y="43">Lamp</text>
+          <text class="sk-label" x="231" y="133">Holder</text>
+        </svg>
+<p class="caption">Arrows identify the lamp and holder.</p><div class="foot"><span>HARDWARE BOX GUIDE</span><span>15 / 24</span></div></section>
+<section class="page accent-amber"><div class="head"><strong>16 / Lamp check</strong><span>VIKATECH</span></div><p class="eyebrow">Fit and check</p><h2>Load rating</h2>
+<ul class="checklist"><li>Match lamp and holder types to the approved design.</li><li>Check voltage, current and temperature limits.</li><li>Secure the holder with its intended fixings.</li><li>Have the electrician review the switched circuit.</li></ul>
+<div class="callout"><strong>Before a load is added</strong><p>Confirm the actual lamp model and relay contact rating.</p></div><div class="foot"><span>HARDWARE BOX GUIDE</span><span>16 / 24</span></div></section>
+<section class="page accent-red"><div class="head"><strong>17 / AC supply</strong><span>VIKATECH</span></div><p class="eyebrow">Component 07</p><h2>AC supply terminals</h2>
+<p class="lede">The project sketch shows L and N only.</p>
+<svg viewBox="0 0 320 160" role="img" aria-label="Pencil sketch of an AC terminal block marked L and N as in the supplied sketch, without showing connections" class="sketch-ac component-svg">
+          <defs><marker id="acA" markerWidth="7" markerHeight="7" refX="5.5" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6" fill="none" stroke="#525a57" stroke-width="1.3"/></marker><filter id="pencil-ac" x="-5%" y="-5%" width="110%" height="110%" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency=".075 .16" numOctaves="1" seed="11" result="grain"/><feDisplacementMap in="SourceGraphic" in2="grain" scale="1.1" xChannelSelector="R" yChannelSelector="G"/></filter></defs>
+          <path class="pencil-ghost" d="M62 88 L147 45 L254 65 L169 108 Z" transform="translate(1 1)"/>
+          <path class="pencil" d="M62 86 L147 43 L254 63 L169 106 Z"/>
+          <path class="pencil" d="M62 86 L62 125 L169 148 L169 106 Z"/>
+          <path class="pencil" d="M169 106 L169 148 L254 104 L254 63 Z"/>
+          <path class="pencil-dark" d="M89 79 L116 65 L148 71 L121 86 Z"/>
+          <path class="pencil" d="M89 79 L89 105 L121 112 L121 86 Z"/>
+          <path class="pencil" d="M121 86 L121 112 L148 98 L148 71 Z"/>
+          <path class="pencil-dark" d="M160 93 L187 79 L219 85 L192 100 Z"/>
+          <path class="pencil" d="M160 93 L160 119 L192 126 L192 100 Z"/>
+          <path class="pencil" d="M192 100 L192 126 L219 112 L219 85 Z"/>
+          <circle class="pencil" cx="104" cy="89" r="4"/><circle class="pencil" cx="176" cy="103" r="4"/>
+          <g class="arrow" marker-end="url(#acA)"><path d="M61 42 L103 84"/><path d="M244 42 L178 99"/></g>
+          <text class="sk-label" x="38" y="36">L</text><text class="sk-label" x="242" y="36">N</text>
+          <text class="sk-small" x="105" y="158">Labels follow the sketch only</text>
+        </svg>
+<p class="caption">The drawing shows labels only, not a connection route.</p><div class="foot"><span>HARDWARE BOX GUIDE</span><span>17 / 24</span></div></section>
+<section class="page accent-red"><div class="head"><strong>18 / Electrician only</strong><span>VIKATECH</span></div><p class="eyebrow">Mains-side work</p><h2>Electrician only</h2>
+<div class="callout warn"><strong>Never energise from this picture</strong><p>The sketch does not define mains wiring, protection, conductor sizing, clearances or relay contact ratings.</p></div>
+<ul class="checklist"><li>Verify the approved schematic.</li><li>Check protective devices and enclosure separation.</li><li>Confirm conductor arrangement and earthing.</li><li>Inspect and test before energising.</li></ul><div class="foot"><span>HARDWARE BOX GUIDE</span><span>18 / 24</span></div></section>
+<section class="page accent-teal"><div class="head"><strong>19 / Fitment diagram</strong><span>VIKATECH</span></div><p class="eyebrow">Mechanical fitment</p><h2>Place the modules</h2>
+<p class="lede">Concept sketch only. It does not define your enclosure's positions or clearances.</p>
+<svg class="isometric sketch-fit fitment-svg" viewBox="0 0 620 390" role="img" aria-label="Exploded pencil sketch showing controller, relay, opto-feedback and power modules being lowered onto enclosure standoffs">
+      <defs><marker id="fitArrow" markerWidth="9" markerHeight="9" refX="7" refY="3.5" orient="auto"><path d="M0 0 L7 3.5 L0 7" fill="none" stroke="#525a57" stroke-width="1.4"/></marker><filter id="pencil-fit" x="-5%" y="-5%" width="110%" height="110%" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency=".075 .16" numOctaves="1" seed="11" result="grain"/><feDisplacementMap in="SourceGraphic" in2="grain" scale="1.1" xChannelSelector="R" yChannelSelector="G"/></filter></defs>
+      <g>
+        <!-- Enclosure tray -->
+        <path class="pencil-ghost" d="M50 299 L287 184 L570 244 L333 364 Z" transform="translate(1.5 1.5)"/>
+        <path class="pencil" d="M50 296 L287 178 L570 238 L333 358 Z"/>
+        <path class="pencil" d="M50 296 L50 321 L333 386 L333 358 Z"/>
+        <path class="pencil" d="M333 358 L333 386 L570 264 L570 238 Z"/>
+        <path class="pencil-ghost" d="M80 300 L287 197 L541 250" transform="translate(.5 1)"/>
+        <!-- Standoffs -->
+        <g class="pencil">
+          <path d="M122 292 L122 267 L137 260 L137 296 Z"/><ellipse cx="129" cy="267" rx="7" ry="3.3"/>
+          <path d="M231 316 L231 289 L246 282 L246 320 Z"/><ellipse cx="238" cy="289" rx="7" ry="3.3"/>
+          <path d="M373 318 L373 291 L388 284 L388 322 Z"/><ellipse cx="380" cy="291" rx="7" ry="3.3"/>
+          <path d="M474 268 L474 244 L489 237 L489 272 Z"/><ellipse cx="481" cy="244" rx="7" ry="3.3"/>
+        </g>
+        <!-- ESP board floating -->
+        <path class="pencil-ghost" d="M76 179 L172 131 L294 156 L198 205 Z" transform="translate(1 .8)"/>
+        <path class="pencil" d="M76 177 L172 128 L294 153 L198 202 Z"/>
+        <path class="pencil" d="M76 177 L76 185 L198 212 L198 202 Z"/>
+        <path class="pencil" d="M198 202 L198 212 L294 162 L294 153 Z"/>
+        <path class="pencil-dark" d="M133 163 L177 141 L229 152 L185 174 Z"/>
+        <path class="pencil" d="M133 163 L133 172 L185 184 L185 174 Z"/>
+        <path class="pencil" d="M185 174 L185 184 L229 162 L229 152 Z"/>
+        <!-- Relay board floating -->
+        <path class="pencil-ghost" d="M337 174 L424 131 L532 154 L445 198 Z" transform="translate(1 .8)"/>
+        <path class="pencil" d="M337 172 L424 128 L532 151 L445 196 Z"/>
+        <path class="pencil" d="M337 172 L337 181 L445 206 L445 196 Z"/>
+        <path class="pencil" d="M445 196 L445 206 L532 161 L532 151 Z"/>
+        <path class="pencil-dark" d="M377 163 L418 143 L465 153 L424 174 Z"/>
+        <path class="pencil" d="M377 163 L377 180 L424 190 L424 174 Z"/>
+        <path class="pencil" d="M424 174 L424 190 L465 168 L465 153 Z"/>
+        <!-- Opto floating -->
+        <path class="pencil" d="M107 251 L166 221 L249 238 L190 268 Z"/>
+        <path class="pencil" d="M107 251 L107 257 L190 276 L190 268 Z"/>
+        <path class="pencil" d="M190 268 L190 276 L249 246 L249 238 Z"/>
+        <path class="pencil-dark" d="M164 248 L180 240 L200 244 L184 252 Z"/>
+        <!-- Supply case floating -->
+        <path class="pencil" d="M380 239 L438 210 L513 225 L455 255 Z"/>
+        <path class="pencil" d="M380 239 L380 258 L455 275 L455 255 Z"/>
+        <path class="pencil" d="M455 255 L455 275 L513 245 L513 225 Z"/>
+        <path class="hatch" d="M391 242 L391 258 M399 238 L399 260 M407 234 L407 262"/>
+        <!-- Direction arrows -->
+        <g class="arrow" marker-end="url(#fitArrow)">
+          <path d="M184 216 L167 254"/><path d="M437 209 L429 252"/><path d="M167 278 L165 291"/><path d="M433 281 L429 294"/>
+        </g>
+        <!-- Labels -->
+        <text class="sk-label" x="84" y="119">1  Controller</text>
+        <text class="sk-label" x="425" y="116">2  Relay module</text>
+        <text class="sk-label" x="66" y="247">3  Feedback</text>
+        <text class="sk-label" x="475" y="219">4 | 5 V supply</text>
+        <text class="sk-small" x="194" y="379">Enclosure base and standoffs - generic concept sketch</text>
+      </g>
+    </svg>
+<p class="caption">Arrows show boards lowering onto supports. Use each module's approved mounting holes.</p><div class="foot"><span>HARDWARE BOX GUIDE</span><span>19 / 24</span></div></section>
+<section class="page accent-blue"><div class="head"><strong>20 / Fitment steps</strong><span>VIKATECH</span></div><p class="eyebrow">Fitment steps 1-2</p><h2>Dry-fit and mount</h2>
+<div class="step-list"><div><b>1</b><p><strong>Dry-fit first.</strong> Check footprint, cover clearance, cable entry and service access.</p></div><div><b>2</b><p><strong>Use approved mounts.</strong> Fix each board through intended holes with insulated hardware.</p></div></div>
+<div class="callout"><strong>Before tightening</strong><p>Check that the mounting plan matches the approved enclosure drawing.</p></div><div class="foot"><span>HARDWARE BOX GUIDE</span><span>20 / 24</span></div></section>
+<section class="page accent-blue"><div class="head"><strong>21 / Secure cables</strong><span>VIKATECH</span></div><p class="eyebrow">Fitment steps 3-4</p><h2>Separate and secure</h2>
+<div class="step-list"><div><b>3</b><p><strong>Respect boundaries.</strong> Keep mains and low-voltage areas as shown in the approved plan.</p></div><div><b>4</b><p><strong>Secure cables.</strong> Use strain relief; keep wires away from sharp edges and covers.</p></div></div>
+<h3>Before closing</h3><ul class="checklist"><li>Remove loose strands and hardware.</li><li>Check boards do not shift.</li><li>Make sure the cover will not pinch wires.</li></ul><div class="foot"><span>HARDWARE BOX GUIDE</span><span>21 / 24</span></div></section>
+<section class="page accent-cyan"><div class="head"><strong>22 / Low-voltage checks</strong><span>VIKATECH</span></div><p class="eyebrow">Before connecting any load</p><h2>Low-voltage checks</h2>
+<ul class="checklist numbered">
+<li>Match part numbers and revisions.</li><li>Verify DC voltage, polarity and capacity.</li><li>Confirm relay input logic matches the controller.</li><li>Follow the approved firmware pin schedule.</li><li>Inspect fasteners, insulation and cable retention.</li><li>Record changes and check results.</li>
+</ul>
+<div class="callout warn"><strong>Stop if unsure</strong><p>If voltage, polarity, logic level or isolation is unclear, do not power the assembly.</p></div><div class="foot"><span>HARDWARE BOX GUIDE</span><span>22 / 24</span></div></section>
+<section class="page accent-orange"><div class="head"><strong>23 / Troubleshooting</strong><span>VIKATECH</span></div><p class="eyebrow">If something fails</p><h2>Safe next checks</h2>
+<table class="table"><thead><tr><th>Symptom</th><th>Check next</th></tr></thead><tbody>
+<tr><td>Controller will not start</td><td>Supply model, polarity and documented input.</td></tr>
+<tr><td>Controller resets</td><td>Capacity, loose low-voltage connection or short.</td></tr>
+<tr><td>Relay does not respond</td><td>Logic level, active polarity, firmware pin and datasheet.</td></tr>
+<tr><td>Feedback unchanged</td><td>Input/output orientation and signal type.</td></tr>
+<tr><td>Heat, smell or damage</td><td>Stop. Have the electrician isolate and inspect.</td></tr>
+</tbody></table>
+<div class="callout warn"><strong>Never troubleshoot live mains</strong><p>Disconnect first and use a qualified electrician.</p></div><div class="foot"><span>HARDWARE BOX GUIDE</span><span>23 / 24</span></div></section>
+<section class="page accent-violet"><div class="head"><strong>24 / Handoff record</strong><span>VIKATECH</span></div><p class="eyebrow">Keep with the enclosure</p><h2>Handoff and record</h2>
+<ul class="checklist"><li>Verify the exact component models and ratings.</li><li>Review the approved schematic and actual load.</li><li>Inspect, test and record the finished installation.</li></ul>
+<table class="table record"><tbody><tr><td>Site / enclosure</td><td></td></tr><tr><td>Reviewer / date</td><td></td></tr><tr><td>Schematic revision</td><td></td></tr></tbody></table>
+<p class="tiny refs">References: <a href="https://www.cea.nic.in/regulations-subcategory/c1ee1f4f-a5d8-4bec-ada5-4f90697b0134?lang=en">CEA electrical safety regulations</a>; <a href="https://standards.bis.gov.in/website/standard-details?encryptedId=eyJpdiI6ImpvbGo4cVFET2VSWTgwVnlBU3JkY1E9PSIsInZhbHVlIjoiQytmWjVqR3I5VXJZaTRwY2R0d0Fhdz09IiwibWFjIjoiYzg5NzdhMWE0MWQ5NzBiZDMyYmEzYzRjNjNmMzU0NGU3MDU3YWEzOWJhMDY4N2FkZTUwOWFhNjcyZGRjNTAyZCIsInRhZyI6IiJ9">BIS IS 732:2019</a>; exact ESP32 module datasheet. Example only: <a href="https://www.espressif.com/sites/default/files/documentation/esp32-wroom-32_datasheet_en.pdf">ESP32-WROOM-32</a>.</p><div class="foot"><span>HARDWARE BOX GUIDE</span><span>24 / 24</span></div></section>
+</body></html>
+

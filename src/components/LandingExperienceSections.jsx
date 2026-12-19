@@ -255,57 +255,69 @@ export default function LandingExperienceSections() {
                 ))}
               </ol>
             </div>
-
-            <ul
-              aria-label="VikaTech control principles"
-              id="continuity"
-              className="mt-9 grid divide-y divide-[#e7e0d8] border-y border-[#e7e0d8] md:grid-cols-3 md:divide-x md:divide-y-0"
-            >
-              <li className="flex items-start gap-3 py-5 md:pr-6">
-                <Smartphone className="mt-1 shrink-0 text-[#315e9c]" size={20} aria-hidden="true" />
-                <div>
-                  <h3 className="text-sm font-semibold text-[#192c46]">App control</h3>
-                  <p className="mt-1 text-xs leading-5 text-[#657287] sm:text-sm">
-                    Control lights and appliances from the VikaTech application.
-                  </p>
-                </div>
-              </li>
-              <li className="flex items-start gap-3 py-5 md:px-6">
-                <Radio className="mt-1 shrink-0 text-[#315e9c]" size={20} aria-hidden="true" />
-                <div>
-                  <h3 className="text-sm font-semibold text-[#192c46]">Local fallback</h3>
-                  <p className="mt-1 text-xs leading-5 text-[#657287] sm:text-sm">
-                    When Wi-Fi or the internet is unavailable, the system can continue operating locally through the device's local network.
-                  </p>
-                </div>
-              </li>
-              <li className="flex items-start gap-3 py-5 md:pl-6">
-                <ToggleLeft className="mt-1 shrink-0 text-[#b76645]" size={21} aria-hidden="true" />
-                <div>
-                  <h3 className="text-sm font-semibold text-[#192c46]">Manual override</h3>
-                  <p className="mt-1 text-xs leading-5 text-[#657287] sm:text-sm">
-                    Physical switches continue to work, so automation never removes the familiar way of controlling the home.
-                  </p>
-                </div>
-              </li>
-            </ul>
-
-            <ul className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-2 text-[9px] font-bold tracking-[0.12em] text-[#61748c] sm:text-[10px]">
-              <li className="inline-flex items-center gap-2">
-                <span aria-hidden="true" className="size-1.5 rounded-full bg-[#398158]" />
-                LOCAL OPERATION
-              </li>
-              <li className="inline-flex items-center gap-2">
-                <span aria-hidden="true" className="size-1.5 rounded-full bg-[#315e9c]" />
-                PHYSICAL SWITCHES
-              </li>
-              <li className="inline-flex items-center gap-2">
-                <span aria-hidden="true" className="size-1.5 rounded-full bg-[#b76645]" />
-                OPTIONAL AUTOMATION
-              </li>
-            </ul>
           </div>
         </section>
     </>
+  );
+}
+
+export function LandingReliabilitySection() {
+  return (
+    <section
+      id="continuity"
+      aria-labelledby="vt-reliability-title"
+      className="mx-auto my-12 w-[calc(100%_-_2rem)] max-w-[1320px] px-6 py-12 text-[#18283d] sm:px-10 sm:py-16 lg:px-16"
+    >
+      <h2 id="vt-reliability-title" className="text-[clamp(2rem,3.5vw,3.25rem)] font-semibold leading-[1.08] tracking-[-0.05em] text-[#192c46]">
+        Reliability
+      </h2>
+      <ul
+        aria-label="VikaTech control principles"
+        className="mt-6 grid divide-y divide-[#e7e0d8] border-y border-[#e7e0d8] md:grid-cols-3 md:divide-x md:divide-y-0"
+      >
+        <li className="flex items-start gap-3 py-5 md:pr-6">
+          <Smartphone className="mt-1 shrink-0 text-[#315e9c]" size={20} aria-hidden="true" />
+          <div>
+            <h3 className="text-sm font-semibold text-[#192c46]">App control</h3>
+            <p className="mt-1 text-xs leading-5 text-[#657287] sm:text-sm">
+              Control lights and appliances from the VikaTech application.
+            </p>
+          </div>
+        </li>
+        <li className="flex items-start gap-3 py-5 md:px-6">
+          <Radio className="mt-1 shrink-0 text-[#315e9c]" size={20} aria-hidden="true" />
+          <div>
+            <h3 className="text-sm font-semibold text-[#192c46]">Local fallback</h3>
+            <p className="mt-1 text-xs leading-5 text-[#657287] sm:text-sm">
+              When Wi-Fi or the internet is unavailable, the system can continue operating locally through the device's local network.
+            </p>
+          </div>
+        </li>
+        <li className="flex items-start gap-3 py-5 md:pl-6">
+          <ToggleLeft className="mt-1 shrink-0 text-[#b76645]" size={21} aria-hidden="true" />
+          <div>
+            <h3 className="text-sm font-semibold text-[#192c46]">Manual override</h3>
+            <p className="mt-1 text-xs leading-5 text-[#657287] sm:text-sm">
+              Physical switches continue to work, so automation never removes the familiar way of controlling the home.
+            </p>
+          </div>
+        </li>
+      </ul>
+
+      <ul className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-2 text-[9px] font-bold tracking-[0.12em] text-[#61748c] sm:text-[10px]">
+        <li className="inline-flex items-center gap-2">
+          <span aria-hidden="true" className="size-1.5 rounded-full bg-[#398158]" />
+          LOCAL OPERATION
+        </li>
+        <li className="inline-flex items-center gap-2">
+          <span aria-hidden="true" className="size-1.5 rounded-full bg-[#315e9c]" />
+          PHYSICAL SWITCHES
+        </li>
+        <li className="inline-flex items-center gap-2">
+          <span aria-hidden="true" className="size-1.5 rounded-full bg-[#b76645]" />
+          OPTIONAL AUTOMATION
+        </li>
+      </ul>
+    </section>
   );
 }

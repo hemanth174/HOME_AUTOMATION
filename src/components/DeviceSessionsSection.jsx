@@ -155,7 +155,7 @@ export default function DeviceSessionsSection() {
       {notice && <div role="status" className="mt-5 rounded-xl border border-emerald-500/25 bg-emerald-500/10 p-3 text-xs font-bold text-emerald-500">{notice}</div>}
 
       {loading && !devices.length ? (
-        <div className="mt-6 flex items-center justify-center gap-2 py-8 text-xs font-bold text-text-muted"><LoaderCircle size={16} className="animate-spin" /> Loading devices…</div>
+        <div className="mt-6 min-h-[160px]" aria-busy="true" />
       ) : (
         <div className="mt-6">
           <div className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-input p-2 sm:hidden">

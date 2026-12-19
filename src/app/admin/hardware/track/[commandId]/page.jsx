@@ -128,7 +128,7 @@ export default function Esp32CommandTrackerPage() {
   const completed = state.status === "completed";
   const failed = state.status === "failed";
 
-  if (!initialized) return <main className="flex min-h-screen items-center justify-center bg-background px-4 text-text"><div className="text-center"><LoaderCircle size={34} className="mx-auto animate-spin text-sky-500" /><p className="mt-3 text-sm font-bold">Opening secure device tracker…</p></div></main>;
+  if (!initialized) return <main className="min-h-screen bg-background" aria-busy="true" />;
 
   return (
     <main className="min-h-screen overflow-x-hidden bg-background px-3 pb-12 pt-5 text-text sm:px-6 sm:pt-8 lg:px-10">

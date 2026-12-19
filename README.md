@@ -1,6 +1,6 @@
 # Smart Home Intelligence & Analytics Platform
 
-[![Next.js](https://img.shields.io/badge/Next.js-15.3.9-black?style=for-the-badge&logo=next.js)](https://nextjs.org/)
+[![Next.js](https://img.shields.io/badge/Next.js-16.5.3-black?style=for-the-badge&logo=next.js)](https://nextjs.org/)
 [![Supabase](https://img.shields.io/badge/Supabase-Database-emerald?style=for-the-badge&logo=supabase)](https://supabase.com/)
 [![ESP32](https://img.shields.io/badge/ESP32-Firmware-red?style=for-the-badge&logo=espressif)](https://www.espressif.com/)
 [![PWA](https://img.shields.io/badge/PWA-Offline--Ready-gradient?style=for-the-badge&logo=pwa)](https://web.dev/explore/progressive-web-apps)
@@ -88,18 +88,22 @@ This project evolved over 6 months through rigorous prototyping, solving real-wo
 ```
 finalzzz_antigravity/
 ├── src/
-├── app/            # Next.js App Router (local, alarms, analytics, logs, presets, schedules, profile, terms, faq)
-│   ├── components/     # UI Components (Dashboard, 3D PCB Viewer, Aura Voice Control, Navbar, LocalModeBanner)
-│   ├── hooks/          # useDashboardData & useLocalConnection controllers
-│   ├── lib/            # Supabase & localApi REST clients
-│   └── utils/          # Voice synthesis utilities
-├── public/
-│   ├── models/         # 3D assets (ESP32 Wroom & custom PCB models)
-│   ├── manifest.json   # PWA manifest configurations
-│   └── sw.js           # PWA service worker with offline AP cache
-├── esp32.cpp           # C++ Firmware source code for the ESP32 boards
-├── supabase_setup.sql  # Database schema setup, functions, and real-time rules
-└── package.json        # Project dependencies & configurations
+│   ├── app/          # Next.js App Router pages and API routes
+│   ├── components/   # Shared website and dashboard UI
+│   ├── hooks/        # Client data and connection hooks
+│   ├── lib/          # Supabase clients and server utilities
+│   └── utils/        # Shared client utilities
+├── public/           # Static assets, 3D models, and published product guide
+├── supabase/         # Standalone SQL setup scripts and Edge Functions
+├── scripts/          # Feature announcements and product-guide generation
+├── docs/             # Product manuals and implementation guides
+├── output/pdf/       # Generated hardware manuals
+├── hardware/         # ESP32 firmware projects
+├── desktop/          # Separate Electron desktop app
+├── mobile/           # Separate Capacitor Android app
+├── tests/            # Node.js tests
+├── esp32.cpp         # ESP32 firmware source
+└── package.json      # Website dependencies and commands
 ```
 
 ---
@@ -108,7 +112,12 @@ finalzzz_antigravity/
 
 ### VikaTech account approvals
 
-Run `supabase_approval_flow.sql` in the Supabase SQL editor, then configure `SUPABASE_SERVICE_ROLE_KEY`, `CRON_SECRET`, `PROVISIONING_ENCRYPTION_KEY`, and `NEXT_PUBLIC_SITE_URL`. The scheduled reminder endpoint is `/api/cron/approval-reminders`; Vercel runs it once daily and it sends reminders only after a full 24 hours without the second admin approval.
+Follow the deployment order in
+[`supabase/admin_staff_support.md`](supabase/admin_staff_support.md) and the
+index in [`supabase/README.md`](supabase/README.md). Configure the server-side
+`SUPABASE_SERVICE_ROLE_KEY`, `CRON_SECRET`, `PROVISIONING_ENCRYPTION_KEY`, and
+`NEXT_PUBLIC_SITE_URL`. Vercel runs `/api/cron/approval-reminders` daily and
+sends a reminder only after 24 hours without the second admin approval.
 
 Vercel Hobby plans do not allow a per-minute cron expression. The notification endpoint (`/api/cron/notifications`) is therefore intentionally not listed in `vercel.json`; configure an external scheduler to call it every minute with `Authorization: Bearer <CRON_SECRET>`. This keeps device power-loss notifications and minute-level schedules timely without causing a Vercel deployment failure.
 
@@ -147,7 +156,9 @@ public TURN host and matching server-side credentials.
 
 ### Feature announcements
 
-Run `supabase_feature_announcements.sql` once in Supabase, then publish an update to every registered user with:
+Run [`supabase/feature_announcements.sql`](supabase/feature_announcements.sql)
+once in the VikaTech application Supabase project. Then publish an update to
+every registered user with:
 
 ```bash
 npm run announce-feature -- --title "New feature" --message "Your update is now available." --url "/local"

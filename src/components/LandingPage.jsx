@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import "./landing-experience.css";
-import LandingExperienceSections from "./LandingExperienceSections";
+import LandingExperienceSections, { LandingReliabilitySection } from "./LandingExperienceSections";
 import LandingFooter from "./LandingPageFooter";
 import LandingHardwareSection from "./LandingHardwareSection";
 import LandingHeader from "./LandingHeader";
@@ -101,6 +101,7 @@ export default function LandingPage() {
         />
         <LandingExperienceSections />
         <LandingHardwareSection />
+        <LandingReliabilitySection />
         <LandingPlatformSections />
       </main>
       <LandingFooter introVisible={introVisible} />

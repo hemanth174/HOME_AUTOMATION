@@ -2,7 +2,8 @@
 
 import AppSelect from '@/components/AppSelect';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, Headset, LockKeyhole, LockKeyholeOpen, MessageSquare, Plus, RefreshCw, RotateCcw, Search, Send, Trash2 } from 'lucide-react';
+import Link from 'next/link';
+import { ArrowLeft, Headset, LockKeyhole, LockKeyholeOpen, MessageSquare, MessageSquareText, Plus, RefreshCw, RotateCcw, Search, Send, Trash2 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { showAdminToast } from '@/lib/adminToast';
 
@@ -285,8 +286,9 @@ export default function SupportDesk({ staffMode = false, mainAdmin = false, canC
         <h2 className="mt-1 flex items-center gap-2 text-xl font-black sm:text-2xl"><Headset size={22} className="text-accent" /> Support tickets</h2>
         <p className="mt-1 text-xs font-medium text-text-muted">{staffMode ? mainAdmin ? 'Open an issue, reply to customers, and track each request through resolution.' : 'Reply to customers and track each request through resolution.' : 'Ask for help and follow every reply in one place.'}</p>
       </div>
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         <button type="button" onClick={() => loadTickets()} disabled={loading} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-border bg-card px-3 text-xs font-bold hover:border-accent/50 disabled:opacity-50"><RefreshCw size={14} className={loading ? 'animate-spin' : ''} /> Refresh</button>
+        {!staffMode && <Link href="/feedback" className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-border bg-card px-3 text-xs font-bold text-text transition-colors hover:border-accent/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"><MessageSquareText size={14} /> Share feedback</Link>}
         {canDelete && <button type="button" onClick={() => { setShowDeleted((value) => !value); setSelectedId(null); setDetail(null); setConfirmDelete(false); }} aria-pressed={showDeleted} className={`inline-flex min-h-10 items-center gap-2 rounded-xl border px-3 text-xs font-bold ${showDeleted ? 'border-red-500/40 bg-red-500/10 text-red-600 dark:text-red-300' : 'border-border bg-card text-text hover:border-red-500/40'}`}><Trash2 size={14} /> {showDeleted ? 'Active tickets' : 'Deleted tickets'}</button>}
         {(!staffMode || canCreate) && <button type="button" onClick={() => { setShowDeleted(false); setComposing(true); setSelectedId(null); setDetail(null); }} className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-accent px-3 text-xs font-black text-[var(--btn-text)]"><Plus size={15} /> New ticket</button>}
       </div>

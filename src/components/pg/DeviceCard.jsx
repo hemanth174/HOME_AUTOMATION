@@ -43,7 +43,7 @@ export default function DeviceCard({
     >
       <div className="flex items-start justify-between gap-2">
         <span
-          className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${kind.tile}`}
+          className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${kind.tile} lg:bg-(--app-page-accent-bg) lg:text-(--sidebar-active-text)`}
         >
           <Icon size={16} strokeWidth={2.25} aria-hidden="true" />
         </span>

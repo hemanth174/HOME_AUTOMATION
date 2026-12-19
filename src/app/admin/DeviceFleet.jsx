@@ -357,17 +357,7 @@ export default function DeviceFleet() {
     : null;
 
   if (loading) {
-    return (
-      <div className="flex flex-col items-center justify-center rounded-2xl border border-sky-500/25 bg-card p-12 text-center text-sm font-semibold text-text-muted">
-        <LoaderCircle className="mb-3 animate-spin text-sky-500" size={28} />
-        <p className="text-base font-black text-text">
-          Loading Enrolled Hardware Fleet…
-        </p>
-        <p className="mt-1 text-xs text-text-muted">
-          Querying Supabase device registry and connection states.
-        </p>
-      </div>
-    );
+    return <div className="min-h-[320px]" aria-busy="true" />;
   }
 
   const totalBoards = devices.length;

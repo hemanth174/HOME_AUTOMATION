@@ -31,7 +31,7 @@ export default function ActivityFeed({ logs, deviceRoom }) {
         </div>
         <Link
           href="/logs"
-          className="shrink-0 min-h-[36px] inline-flex items-center px-3.5 rounded-xl border border-(--pg-line) text-xs font-extrabold text-(--pg-brand) hover:border-(--pg-brand-line) hover:bg-(--pg-brand-ghost) transition-all"
+          className="shrink-0 min-h-[36px] inline-flex items-center px-3.5 rounded-xl border border-(--pg-line) text-xs font-extrabold text-(--pg-brand) hover:border-(--pg-brand-line) hover:bg-(--pg-brand-ghost) transition-all lg:border-(--app-page-border) lg:text-(--sidebar-active-text) lg:hover:border-(--app-page-border) lg:hover:bg-(--app-page-accent-bg)"
         >
           View all
         </Link>
@@ -39,7 +39,7 @@ export default function ActivityFeed({ logs, deviceRoom }) {
 
       {items.length === 0 ? (
         <div className="flex flex-col items-center justify-center text-center py-8 gap-2">
-          <span className="w-10 h-10 rounded-xl bg-(--pg-faint) text-(--pg-brand) flex items-center justify-center">
+          <span className="w-10 h-10 rounded-xl bg-(--pg-faint) text-(--pg-brand) flex items-center justify-center lg:bg-(--app-page-accent-bg) lg:text-(--sidebar-active-text)">
             <History size={18} strokeWidth={2.5} />
           </span>
           <p className="text-sm font-bold text-(--pg-ink)">No activity yet</p>

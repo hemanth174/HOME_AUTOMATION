@@ -5,7 +5,16 @@ import Link from 'next/link';
 import ThemeToggle from './ThemeToggle';
 import CursorGlow from './CursorGlow';
 
-export default function InfoPageShell({ badge, title, subtitle, children }) {
+export default function InfoPageShell({
+  badge,
+  title,
+  subtitle,
+  children,
+  showSubscription = true,
+  footerName = 'Electric Warriors',
+  footerTagline = 'Precision in Darkness.',
+  footerCopyright = 'Shock, Inspire, Lead.'
+}) {
   const [email, setEmail] = useState('');
   const [subscribed, setSubscribed] = useState(false);
 
@@ -46,7 +55,7 @@ export default function InfoPageShell({ badge, title, subtitle, children }) {
 
         {children}
 
-        {/* Subscription Section */}
+        {showSubscription && (
         <section className="max-w-2xl mx-auto mt-20 rounded-xl border border-lp-outline-variant bg-lp-surface-low p-8 md:p-10 text-center relative overflow-hidden">
           <div className="absolute top-0 right-0 w-1/3 h-1/3 bg-lp-primary-container/5 blur-[120px] rounded-full pointer-events-none"></div>
           <span className="material-symbols-outlined text-lp-primary-container text-4xl mb-4 block">mark_email_read</span>
@@ -77,14 +86,15 @@ export default function InfoPageShell({ badge, title, subtitle, children }) {
             </form>
           )}
         </section>
+        )}
       </main>
 
       {/* Footer */}
       <footer className="bg-lp-surface-lowest border-t border-lp-outline-variant py-10 px-6">
         <div className="max-w-7xl mx-auto flex flex-col md:flex-row justify-between items-center gap-6">
           <div className="flex flex-col gap-1 items-center md:items-start">
-            <span className="text-lg font-headline-md font-bold text-white uppercase tracking-tighter select-none">ELECTRIC WARRIORS</span>
-            <p className="font-body-md text-lp-on-surface-variant text-xs">Precision in Darkness.</p>
+            <span className="text-lg font-headline-md font-bold text-white uppercase tracking-tighter select-none">{footerName}</span>
+            <p className="font-body-md text-lp-on-surface-variant text-xs">{footerTagline}</p>
           </div>
           <div className="flex flex-wrap justify-center gap-8">
             <Link href="/privacy-policy" className="font-label-caps text-[11px] text-lp-on-surface hover:text-lp-primary transition-colors">Privacy Policy</Link>
@@ -92,7 +102,7 @@ export default function InfoPageShell({ badge, title, subtitle, children }) {
             <Link href="/partner-program" className="font-label-caps text-[11px] text-lp-on-surface hover:text-lp-primary transition-colors">Partner Program</Link>
             <Link href="/contact-sales" className="font-label-caps text-[11px] text-lp-on-surface hover:text-lp-primary transition-colors">Contact Sales</Link>
           </div>
-          <span className="font-label-caps text-[11px] text-lp-on-surface-variant opacity-60 select-none">© 2026 Electric Warriors. Shock, Inspire, Lead.</span>
+          <span className="font-label-caps text-[11px] text-lp-on-surface-variant opacity-60 select-none">© 2026 {footerName}. {footerCopyright}</span>
         </div>
       </footer>
       <CursorGlow />

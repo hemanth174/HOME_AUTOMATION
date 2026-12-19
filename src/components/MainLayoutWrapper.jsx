@@ -3,12 +3,13 @@
 import { usePathname, useRouter } from 'next/navigation';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { supabase } from '@/lib/supabase';
+import { ACTIVE_PAGE_SURFACE_CLASSES } from '@/lib/activePageSurface';
 import NotificationEngine from './NotificationEngine';
 import GlobalToast from './GlobalToast';
-import Loader from './Loader';
 import LocalModeBanner from './LocalModeBanner';
 import AccessForbidden from './AccessForbidden';
 import Navbar from './Navbar';
+import ProductAssistant from './ProductAssistant';
 import DashboardTools from './DashboardTools';
 import DashboardGuidance from './DashboardGuidance';
 import IncomingMeetingInviteListener from '@/app/admin/IncomingMeetingInviteListener';
@@ -42,8 +43,8 @@ export default function MainLayoutWrapper({ children, className = "" }) {
   const pathname = usePathname();
   const router = useRouter();
   const cleanPath = (pathname || '').split('?')[0].split('#')[0].toLowerCase().replace(/\/$/, '') || '/';
-  const VALID_ROUTES = ['/', '/local', '/login', '/pending', '/device-pending', '/denied', '/presets', '/boards', '/schedules', '/alarms', '/analytics', '/logs', '/trash', '/support', '/profile', '/settings', '/faq', '/terms', '/privacy-policy', '/terms-of-service', '/partner-program', '/contact-sales', '/admin'];
-  const PUBLIC_ROUTES = ['/privacy-policy', '/terms-of-service', '/partner-program', '/contact-sales'];
+  const VALID_ROUTES = ['/', '/local', '/login', '/pending', '/device-pending', '/denied', '/presets', '/boards', '/schedules', '/alarms', '/analytics', '/logs', '/trash', '/support', '/feedback', '/profile', '/settings', '/faq', '/terms', '/privacy-policy', '/p', '/terms-of-service', '/partner-program', '/contact-sales', '/admin'];
+  const PUBLIC_ROUTES = ['/faq', '/terms', '/privacy-policy', '/p', '/terms-of-service', '/partner-program', '/contact-sales'];
   const isTrackPage = cleanPath.startsWith('/track/');
   const isMeetingPage = /^\/meeting\/[a-z0-9_-]{8,80}$/.test(cleanPath);
   const isAdminDeviceRoute = cleanPath.startsWith('/admin/devices/') && cleanPath.endsWith('/update') && cleanPath.split('/').length === 5;
@@ -61,6 +62,7 @@ export default function MainLayoutWrapper({ children, className = "" }) {
   const [sessionReady, setSessionReady] = useState(false);
   const [authNonce, setAuthNonce] = useState(0);
   const userRef = useRef(null);
+  const approvedUserRef = useRef(null);
   const [isClientOnline, setIsClientOnline] = useState(true); // Always true initially to match SSR
   // False until a real probe succeeds. Without this, the /local auto-return
   // timer starts during the initial "assume online" state and bounces the
@@ -124,8 +126,14 @@ export default function MainLayoutWrapper({ children, className = "" }) {
     !isAdminDeviceRoute &&
     cleanPath !== '/local';
 
-  const fullWidthPage = isLoginPage || isPendingPage || isDevicePendingPage || isDeniedPage || cleanPath === '/admin' || isAdminDeviceRoute || isMeetingPage || is404Page || isPublicPage || (!user && cleanPath === '/');
-  const accessReady = sessionReady && accessPath === cleanPath;
+  const fullWidthPage = isLoginPage || isPendingPage || isDevicePendingPage || isDeniedPage || cleanPath === '/admin' || cleanPath === '/feedback' || isAdminDeviceRoute || isMeetingPage || is404Page || isPublicPage || (!user && cleanPath === '/');
+  const accessReady =
+    sessionReady &&
+    (accessPath === cleanPath ||
+      (requiresApproval &&
+        user?.id &&
+        approvedUserRef.current === user.id &&
+        access === 'approved'));
 
   useEffect(() => {
     const syncSidebar = (event) => {
@@ -294,8 +302,9 @@ export default function MainLayoutWrapper({ children, className = "" }) {
     }
   }, [pathname]);
 
-  // Access gate: protected routes must not render (and therefore must not
-  // fetch dashboard data) until the account is fully approved.
+  // Access gate: first visits and account changes wait for approval. When an
+  // already-approved user changes protected routes, keep the shared app visible
+  // while the current session and device approval are refreshed in the background.
   useEffect(() => {
     let active = true;
 
@@ -304,7 +313,13 @@ export default function MainLayoutWrapper({ children, className = "" }) {
       return undefined;
     }
 
-    if (requiresApproval) {
+    const hasCachedApproval = Boolean(
+      requiresApproval &&
+      userRef.current?.id &&
+      approvedUserRef.current === userRef.current.id,
+    );
+
+    if (requiresApproval && !hasCachedApproval) {
       setSessionReady(false);
       setDeviceAccess('checking');
     }
@@ -314,16 +329,19 @@ export default function MainLayoutWrapper({ children, className = "" }) {
       if (!active || !result?.response) return true;
 
       if (result.response.status === 401) {
+        approvedUserRef.current = null;
         await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
         return false;
       }
       if (result.payload?.status === 'revoked') {
+        approvedUserRef.current = null;
         setDeviceAccess('revoked');
         await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
         if (active) router.replace('/login');
         return false;
       }
       if (result.payload?.status === 'pending') {
+        approvedUserRef.current = null;
         setDeviceAccess('pending');
         setAccess('device-pending');
         setAccessPath(cleanPath);
@@ -356,10 +374,17 @@ export default function MainLayoutWrapper({ children, className = "" }) {
       if (!active) return;
 
       const currentUser = session?.user || null;
+      if (approvedUserRef.current && approvedUserRef.current !== currentUser?.id) {
+        approvedUserRef.current = null;
+        setSessionReady(false);
+        setDeviceAccess(currentUser ? 'checking' : 'guest');
+        setAccess(currentUser ? 'checking' : 'guest');
+      }
       userRef.current = currentUser;
       setUser((previous) => (previous?.id === currentUser?.id ? previous : currentUser));
 
       if (!currentUser) {
+        approvedUserRef.current = null;
         setDeviceAccess('guest');
         setAccess('guest');
         setAccessPath(cleanPath);
@@ -391,6 +416,7 @@ export default function MainLayoutWrapper({ children, className = "" }) {
       if (isAdminEmail(currentUser.email)) {
         const deviceApproved = await verifyDevice();
         if (!active || !deviceApproved) return;
+        approvedUserRef.current = currentUser.id;
         setAccess('approved');
         setAccessPath(cleanPath);
         setSessionReady(true);
@@ -407,6 +433,7 @@ export default function MainLayoutWrapper({ children, className = "" }) {
         if (!active) return;
 
         if (response.status === 401) {
+          approvedUserRef.current = null;
           try {
             await supabase.auth.signOut({ scope: 'local' });
           } catch {}
@@ -432,14 +459,18 @@ export default function MainLayoutWrapper({ children, className = "" }) {
         if (approved || payload.staff_access === true) {
           const deviceApproved = await verifyDevice();
           if (!active || !deviceApproved) return;
+          approvedUserRef.current = currentUser.id;
           setAccess('approved');
         } else if (rejected) {
+          approvedUserRef.current = null;
           setAccess('denied');
           router.replace('/denied');
         } else if (oauthReturn) {
+          approvedUserRef.current = null;
           setAccess('redirecting');
           router.replace('/pending');
         } else {
+          approvedUserRef.current = null;
           setAccess('pending');
         }
         setAccessPath(cleanPath);
@@ -447,6 +478,7 @@ export default function MainLayoutWrapper({ children, className = "" }) {
       } catch {
         if (!active) return;
         // Fail closed: an unverifiable account never gets the dashboard.
+        approvedUserRef.current = null;
         setAccess('pending');
         setAccessPath(cleanPath);
         setSessionReady(true);
@@ -459,6 +491,7 @@ export default function MainLayoutWrapper({ children, className = "" }) {
       if (!active) return;
       if (event === 'SIGNED_OUT') {
         userRef.current = null;
+        approvedUserRef.current = null;
         setUser(null);
         setDeviceAccess('guest');
         setAccess('guest');
@@ -483,6 +516,7 @@ export default function MainLayoutWrapper({ children, className = "" }) {
         userRef.current = nextUser;
         setUser((previous) => (previous?.id === nextUser?.id ? previous : nextUser));
         if (!sameUser) {
+          approvedUserRef.current = null;
           setAccess('checking');
           setAccessPath(null);
           setAuthNonce((value) => value + 1);
@@ -537,10 +571,12 @@ export default function MainLayoutWrapper({ children, className = "" }) {
       const result = await registerCurrentDevice().catch(() => null);
       if (!active || !result?.response) return;
       if (result.payload?.status === 'revoked') {
+        approvedUserRef.current = null;
         setDeviceAccess('revoked');
         await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
         if (active) router.replace('/login');
       } else if (result.payload?.status === 'pending') {
+        approvedUserRef.current = null;
         setDeviceAccess('pending');
         setAccess('device-pending');
         router.replace('/device-pending');
@@ -560,48 +596,48 @@ export default function MainLayoutWrapper({ children, className = "" }) {
   if (
     requiresApproval &&
     cleanPath !== '/' &&
-    (typeof window === 'undefined' || !accessReady)
+    (typeof window === 'undefined' || !accessReady || access === 'device-pending')
   ) {
-    return <Loader message="Checking access..." />;
-  }
-  if (requiresApproval && access === 'device-pending') {
-    return <Loader message="Opening device approval..." />;
+    return <div className="min-h-screen bg-background lg:bg-(--sidebar-active-bg)" aria-busy="true" />;
   }
   if (requiresApproval && access === 'pending') {
     return <AccessForbidden email={user?.email} />;
   }
   if (requiresApproval && (access === 'denied' || access === 'redirecting')) {
-    return <Loader message={access === 'denied' ? 'Redirecting...' : 'Opening approval status...'} />;
+    return <div className="min-h-screen bg-background lg:bg-(--sidebar-active-bg)" aria-busy="true" />;
   }
   if (requiresApproval && access === 'guest' && cleanPath !== '/') {
-    return <Loader message="Redirecting to login..." />;
+    return <div className="min-h-screen bg-background lg:bg-(--sidebar-active-bg)" aria-busy="true" />;
   }
   if (!user && !isLoginPage && !isPendingPage && !isDeniedPage && !isPublicPage && !is404Page && cleanPath !== '/' && cleanPath !== '/local' && isClientOnline && !isLocalConnected) {
-    return <Loader message="Redirecting to login..." />;
+    return <div className="min-h-screen bg-background lg:bg-(--sidebar-active-bg)" aria-busy="true" />;
   }
 
   return (
     <div
-      className={`${fullWidthPage ? "w-full min-h-screen" : "desktop-shell-content w-full min-h-screen pb-20 md:pb-8"} ${className}`}
-      style={fullWidthPage ? undefined : { '--desktop-sidebar-width': sidebarExpanded ? '16rem' : '4rem' }}
+      className={`${fullWidthPage ? "w-full min-h-screen" : "desktop-shell-content w-full min-h-screen bg-(--bg) lg:bg-(--sidebar-active-bg) pb-20 md:pb-8"} ${className}`}
+      style={fullWidthPage ? undefined : { '--desktop-sidebar-width': sidebarExpanded ? '270px' : '72px' }}
     >
       {!fullWidthPage && <Navbar />}
-      {!fullWidthPage && cleanPath !== '/local' && (
+      <div className={fullWidthPage ? undefined : ACTIVE_PAGE_SURFACE_CLASSES}>
+        {!fullWidthPage && cleanPath !== '/local' && (
           <LocalModeBanner
             isClientOnline={isClientOnline}
             isLocalConnected={isLocalConnected}
             localUrl={localUrl}
-        />
-      )}
-      {children}
-      {canReceiveMeetingInvites && user && <IncomingMeetingInviteListener
-        user={{ id: user.id, email: user.email || '', user_metadata: user.user_metadata }}
-        onAccept={(meeting) => window.dispatchEvent(new CustomEvent('vikatech-meeting-accepted', { detail: meeting }))}
-      />}
-      {!fullWidthPage && cleanPath !== '/local' && user && <DashboardTools userId={user.id} />}
-      {!fullWidthPage && cleanPath === '/' && user && <DashboardGuidance userId={user.id} pathname={cleanPath} />}
-      {!fullWidthPage && <NotificationEngine user={user} />}
-      <GlobalToast />
+          />
+        )}
+        {children}
+        {(isPublicPage || isLoginPage || (cleanPath === '/' && !user)) && <ProductAssistant />}
+        {canReceiveMeetingInvites && user && <IncomingMeetingInviteListener
+          user={{ id: user.id, email: user.email || '', user_metadata: user.user_metadata }}
+          onAccept={(meeting) => window.dispatchEvent(new CustomEvent('vikatech-meeting-accepted', { detail: meeting }))}
+        />}
+        {!fullWidthPage && cleanPath !== '/local' && user && <DashboardTools userId={user.id} />}
+        {!fullWidthPage && cleanPath === '/' && user && <DashboardGuidance userId={user.id} pathname={cleanPath} />}
+        {!fullWidthPage && <NotificationEngine user={user} />}
+        <GlobalToast />
+      </div>
     </div>
   );
 }

@@ -1,97 +1,137 @@
-'use client';
+import Image from "next/image";
+import Link from "next/link";
+import {
+  ArrowDown,
+  ArrowRight,
+  Boxes,
+  Building2,
+  Headset,
+  Layers3,
+} from "lucide-react";
+import PublicSitePage from "@/components/PublicSitePage";
 
-import { useRouter } from 'next/navigation';
-import InfoPageShell from '@/components/InfoPageShell';
+export const metadata = {
+  title: "Partner Program",
+  description: "Plan smart home installations, hardware supply, and pilot projects with VikaTech.",
+  alternates: { canonical: "/partner-program" },
+};
+
+const partnerInquiry = "/contact-sales?category=builder";
+const primaryAction = "inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-[#18283d] px-6 py-3 text-sm font-bold text-[#fff] transition-colors hover:bg-[#315e9c] motion-reduce:transition-none";
 
 const benefits = [
   {
-    title: 'Pre-Installed Intelligence',
-    icon: 'smart_home',
-    description: 'Offer your clients premium, integrated home intelligence from day one and command a higher market value per square foot.'
+    icon: Building2,
+    title: "Plan for new builds and retrofits",
+    description: "Discuss switchboard upgrades and smart controls as part of your electrical plan, whether it’s a new property or an existing site.",
   },
   {
-    title: 'Bulk Hardware Pricing',
-    icon: 'inventory_2',
-    description: 'Volume pricing on V4 switchboards and relay modules for developers, builders, and system integrators.'
+    icon: Boxes,
+    title: "Source hardware at project scale",
+    description: "Ask about volume pricing for VikaTech switchboards and relay modules based on unit counts and rollout plans.",
   },
   {
-    title: 'Co-Branded Solutions',
-    icon: 'handshake',
-    description: 'White-label dashboards and co-branded hardware for established electrical and automation brands.'
+    icon: Headset,
+    title: "Support your installation team",
+    description: "Talk through installation requirements, firmware, and hardware integration with the VikaTech team before deployment.",
   },
   {
-    title: 'Priority Technical Support',
-    icon: 'support_agent',
-    description: 'Dedicated engineering channel for your installers, with firmware and PCB support for custom deployments.'
+    icon: Layers3,
+    title: "Explore tailored options",
+    description: "Discuss co-branding and energy reporting requirements for projects that need them.",
   },
-  {
-    title: 'Retrofitting Projects',
-    icon: 'construction',
-    description: 'Upgrade existing buildings without rewiring. Our compact modules drop behind standard board frames.'
-  },
-  {
-    title: 'Energy ROI Reporting',
-    icon: 'analytics',
-    description: 'Deliver measurable energy-savings reports to your end clients with our analytics layer.'
-  }
 ];
 
 const steps = [
-  { step: '01', title: 'Reach Out', description: 'Submit an inquiry through the contact form or direct sales email.' },
-  { step: '02', title: 'Discovery Call', description: 'We map your project size, timelines, and integration requirements.' },
-  { step: '03', title: 'Pilot Deployment', description: 'Install a pilot board set at a reference site to validate performance.' },
-  { step: '04', title: 'Scale Up', description: 'Roll out across your portfolio with bulk pricing and priority support.' }
+  { title: "Share your project", description: "Tell us the project type, number of units, and expected timeline." },
+  { title: "Plan the installation", description: "We’ll discuss hardware, integration requirements, and a suitable pilot." },
+  { title: "Pilot and roll out", description: "Start with a reference site and use what you learn to plan the wider rollout." },
 ];
 
-export default function PartnerProgramPage() {
-  const router = useRouter();
-
+function PartnerIntro() {
   return (
-    <InfoPageShell
-      badge="For Builders & Developers"
-      title="Partner Program"
-      subtitle="Install Electric Warriors tech from the ground up and offer your clients real, measurable smart-home value."
-    >
-      {/* Benefits Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 max-w-6xl mx-auto">
-        {benefits.map((benefit, index) => (
-          <div key={index} className="p-8 bg-lp-surface-low border border-lp-outline-variant hover:border-lp-primary-container/45 transition-all rounded">
-            <span className="material-symbols-outlined text-lp-primary-container text-4xl mb-6 block">{benefit.icon}</span>
-            <h3 className="font-label-caps text-sm mb-4 tracking-wider uppercase text-white font-bold">{benefit.title}</h3>
-            <p className="font-body-md text-lp-on-surface-variant text-xs leading-relaxed">{benefit.description}</p>
-          </div>
-        ))}
-      </div>
-
-      {/* How It Works */}
-      <section className="max-w-4xl mx-auto mt-24">
-        <div className="text-center mb-14">
-          <h2 className="font-headline-md text-3xl mb-4 font-extrabold text-white">How Partnering Works</h2>
-          <div className="w-24 h-1 bg-lp-primary-container mx-auto"></div>
+    <section aria-labelledby="partner-title" className="grid items-center gap-7 pb-[clamp(2.75rem,7vw,6.5rem)] lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1fr)] lg:gap-12">
+      <div className="min-w-0">
+        <p className="mb-3 font-label-caps text-xs font-bold tracking-[.13em] text-[#315e9c] uppercase">
+          VikaTech Partner Program
+        </p>
+        <h1 id="partner-title" className="max-w-[12ch] text-[clamp(2.5rem,6vw,5.375rem)] leading-[1.02] font-extrabold tracking-[-0.065em] text-balance">
+          Smart homes, built together
+        </h1>
+        <p className="mt-4 max-w-[48ch] text-base leading-relaxed text-[#526070] sm:mt-5 sm:text-lg">
+          For builders, developers, and system integrators planning smart home installations across one site or an entire portfolio.
+        </p>
+        <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 sm:mt-7">
+          <Link href={partnerInquiry} className={primaryAction}>
+            Discuss a project <ArrowRight size={18} aria-hidden="true" />
+          </Link>
+          <a href="#partner-process" className="inline-flex min-h-12 items-center gap-2 rounded-sm text-sm font-bold text-[#315e9c] hover:underline">
+            How it works <ArrowDown size={16} aria-hidden="true" />
+          </a>
         </div>
-        <div className="flex flex-col gap-8">
-          {steps.map((item) => (
-            <div key={item.step} className="flex flex-col md:flex-row gap-6 items-start">
-              <div className="w-14 h-14 rounded-full bg-lp-slate-gray border-2 border-lp-outline flex items-center justify-center shrink-0">
-                <span className="font-data-point text-sm text-lp-primary-container font-bold">{item.step}</span>
+      </div>
+      <div className="relative aspect-[16/10] min-w-0 overflow-hidden rounded-2xl bg-[#e5edf7] sm:rounded-[1.75rem] lg:aspect-[5/4]">
+        <Image
+          src="/partner-program-project-planning.webp"
+          alt="An architect and a smart-home integrator review a floor plan and a switch module together"
+          fill
+          preload
+          sizes="(max-width: 1023px) 92vw, (max-width: 1350px) 48vw, 610px"
+          className="object-cover object-[center_56%]"
+        />
+      </div>
+    </section>
+  );
+}
+
+export default function PartnerProgramPage() {
+  return (
+    <PublicSitePage wide compactIntro pageIntro={<PartnerIntro />}>
+      <section aria-labelledby="partner-benefits" className="border-t border-[#e3e1dc] pt-[clamp(2.25rem,5vw,4rem)]">
+        <h2 id="partner-benefits" className="text-[clamp(1.75rem,4vw,3rem)] leading-tight font-extrabold tracking-[-0.045em]">
+          What partnership offers
+        </h2>
+        <div className="mt-5 grid gap-3 sm:mt-6 sm:grid-cols-2 sm:gap-4">
+          {benefits.map(({ icon: Icon, title, description }) => (
+            <article key={title} className="flex min-w-0 items-start gap-3 rounded-2xl border border-[#e3e1dc] bg-white p-4 sm:gap-4 sm:p-6">
+              <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#edf2f8] text-[#315e9c]">
+                <Icon size={20} aria-hidden="true" />
+              </span>
+              <div className="min-w-0">
+                <h3 className="text-base font-bold leading-snug">{title}</h3>
+                <p className="mt-1.5 text-sm leading-relaxed text-[#526070]">{description}</p>
               </div>
-              <div className="flex-1 pt-1">
-                <h3 className="font-headline-sm text-xl mb-2 text-white font-bold">{item.title}</h3>
-                <p className="font-body-md text-lp-on-surface-variant text-xs leading-relaxed">{item.description}</p>
-              </div>
-            </div>
+            </article>
           ))}
         </div>
+      </section>
 
-        <div className="text-center mt-16">
-          <button
-            onClick={() => router.push('/contact-sales')}
-            className="px-8 py-4 bg-lp-primary-container text-lp-on-primary-container font-label-caps font-bold text-sm hover:shadow-[0_0_20px_rgba(0,255,65,0.45)] transition-all cursor-pointer rounded"
-          >
-            Become a Partner
-          </button>
+      <section id="partner-process" aria-labelledby="partner-process-title" className="mt-[clamp(2.75rem,7vw,6rem)] scroll-mt-5 rounded-2xl bg-[#edf2f8] p-[clamp(1.125rem,4vw,2.75rem)] sm:rounded-[1.75rem]">
+        <h2 id="partner-process-title" className="text-[clamp(1.75rem,4vw,3rem)] leading-tight font-extrabold tracking-[-0.045em]">
+          How it works
+        </h2>
+        <ol className="mt-4 divide-y divide-[#cbd8e7] md:mt-7 md:grid md:grid-cols-3 md:gap-5 md:divide-y-0">
+          {steps.map(({ title, description }, index) => (
+            <li key={title} className="flex min-w-0 items-start gap-3 py-4 md:flex-col md:gap-3 md:border-t md:border-[#cbd8e7]">
+              <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-full bg-white text-sm font-bold text-[#315e9c]">
+                {index + 1}
+              </span>
+              <div className="min-w-0">
+                <h3 className="text-base font-bold leading-snug">{title}</h3>
+                <p className="mt-1.5 text-sm leading-relaxed text-[#526070]">{description}</p>
+              </div>
+            </li>
+          ))}
+        </ol>
+        <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-[#cbd8e7] pt-5">
+          <Link href={partnerInquiry} className={primaryAction}>
+            Start a partner inquiry <ArrowRight size={18} aria-hidden="true" />
+          </Link>
+          <Link href="/contact-sales?category=retrofit" className="inline-flex min-h-12 items-center gap-2 rounded-sm text-sm font-bold text-[#315e9c] hover:underline">
+            Ask about a retrofit <ArrowRight size={16} aria-hidden="true" />
+          </Link>
         </div>
       </section>
-    </InfoPageShell>
+    </PublicSitePage>
   );
 }

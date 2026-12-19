@@ -85,12 +85,7 @@ export default function AdminSoftwarePlans({ accessToken, onNotice }) {
   };
 
   if (loading) {
-    return (
-      <div className="flex flex-col items-center justify-center rounded-2xl border border-border bg-card p-12 text-center text-sm text-text-muted">
-        <LoaderCircle className="mb-3 animate-spin text-accent" size={28} />
-        <p className="text-base font-black text-text">Loading Software Plans…</p>
-      </div>
-    );
+    return <div className="min-h-[320px]" aria-busy="true" />;
   }
 
   return (

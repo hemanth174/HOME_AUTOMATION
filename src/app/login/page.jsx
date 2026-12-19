@@ -122,6 +122,7 @@ export default function LoginPage() {
   const [success, setSuccess] = useState("");
   const [loading, setLoading] = useState(false);
   const [showPass, setShowPass] = useState(false);
+  const [termsAccepted, setTermsAccepted] = useState(false);
   const [oauthProvider, setOauthProvider] = useState(null);
 
   useEffect(() => {
@@ -229,6 +230,7 @@ export default function LoginPage() {
   const [recoveryInput, setRecoveryInput] = useState("");
   const handleLogin = async (e) => {
     e.preventDefault();
+    if (!termsAccepted || loading || oauthProvider) return;
     setError("");
     setLoading(true);
     try {
@@ -328,6 +330,7 @@ export default function LoginPage() {
   };
 
   const startOAuth = async (provider, options = {}) => {
+    if (!termsAccepted || loading || oauthProvider) return;
     setError("");
     setSuccess("");
     markOAuthStarted();
@@ -494,6 +497,7 @@ export default function LoginPage() {
 
   const switchView = (newView) => {
     setOauthProvider(null);
+    setTermsAccepted(false);
     setView(newView);
     setError("");
     setSuccess("");
@@ -561,7 +565,7 @@ export default function LoginPage() {
           </ul>
         </div>
         <p className="login-brand-foot relative z-10 text-[11px] font-semibold">
-          © 2025 Viaktech. Shock, Inspire, Lead.
+          © {new Date().getFullYear()} VikaTech
         </p>
       </aside>
 
@@ -632,6 +636,8 @@ export default function LoginPage() {
                 setPassword={setPassword}
                 showPass={showPass}
                 setShowPass={setShowPass}
+                termsAccepted={termsAccepted}
+                setTermsAccepted={setTermsAccepted}
                 loading={loading}
                 oauthProvider={oauthProvider}
                 handleLogin={handleLogin}
