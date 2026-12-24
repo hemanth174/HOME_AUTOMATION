@@ -48,7 +48,7 @@ export async function POST(request, { params }) {
     const { error } = await ctx.admin.from('support_ticket_typing').upsert({
       ticket_id: ctx.ticket.id, user_id: ctx.user.id,
       actor_role: ctx.role ? 'staff' : 'customer',
-      expires_at: new Date(Date.now() + 7_000).toISOString(),
+      expires_at: new Date(Date.now() + 12_000).toISOString(),
     }, { onConflict: 'ticket_id,user_id' });
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   }

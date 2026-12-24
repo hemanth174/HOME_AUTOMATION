@@ -1,13 +1,17 @@
 import { NextResponse } from 'next/server';
 import nodemailer from 'nodemailer';
 import { getAdminSupabase } from '@/lib/adminServer';
+import { isAuthorizedCron } from '@/lib/cronAuth';
 import { analyticsReportEmail } from '@/lib/emailTemplates';
 import { createAnalyticsReportPdf } from '@/lib/analyticsReportPdf';
 import { reportPeriodDue } from '@/lib/analyticsReportPeriod';
 import { getDeviceWattage } from '@/app/analytics/helpers';
+import { runActivityLogReports } from '@/lib/activityLogReports';
+import { sendMail } from '@/lib/mailer';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
+export const maxDuration = 60;
 
 async function loadReportData(admin, userId, period) {
   const [boards, devices, daily, weekly, logs, schedules, alarms] = await Promise.all([
@@ -35,7 +39,7 @@ async function loadReportData(admin, userId, period) {
 }
 
 export async function GET(request) {
-  if (!process.env.CRON_SECRET || request.headers.get('authorization') !== `Bearer ${process.env.CRON_SECRET}`) {
+  if (!isAuthorizedCron(request)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
   if (!process.env.SMTP_USER || !process.env.SMTP_PASS) {
@@ -110,5 +114,7 @@ export async function GET(request) {
     }
     if ((preferences || []).length < 500) break;
   }
-  return NextResponse.json({ ok: stats.errors.length === 0, ranAt: now.toISOString(), ...stats });
+  // Daily back-up for the hourly GitHub workflow that sends the 14-day activity reports.
+  const activityReports = await runActivityLogReports({ admin, sendMail, budgetMs: 15_000 });
+  return NextResponse.json({ ok: stats.errors.length === 0, ranAt: now.toISOString(), ...stats, activityReports });
 }

@@ -52,11 +52,17 @@ export function dedupeActivityLogs(logs, windowMs = DEFAULT_DUPLICATE_WINDOW_MS)
       continue;
     }
 
-    const duplicateIndex = kept.findIndex((existing) => {
-      if (stateOf(existing) !== state || targetOf(existing) !== target) return false;
+    // Rows arrive newest-first, so only the last few can be inside the window.
+    // Three windows covers rows that were replaced by an older command row.
+    let duplicateIndex = -1;
+    for (let index = kept.length - 1; index >= 0; index -= 1) {
+      const existing = kept[index];
       const existingTimestamp = new Date(existing.created_at).getTime();
-      return Number.isFinite(existingTimestamp) && Math.abs(existingTimestamp - timestamp) <= windowMs;
-    });
+      if (!Number.isFinite(existingTimestamp)) continue;
+      if (existingTimestamp - timestamp > windowMs * 3) break;
+      if (Math.abs(existingTimestamp - timestamp) <= windowMs &&
+          stateOf(existing) === state && targetOf(existing) === target) duplicateIndex = index;
+    }
 
     if (duplicateIndex < 0) {
       kept.push(log);
@@ -71,4 +77,21 @@ export function dedupeActivityLogs(logs, windowMs = DEFAULT_DUPLICATE_WINDOW_MS)
   }
 
   return kept.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+}
+
+export function activityState(log) {
+  const action = String(log?.action || '').toLowerCase();
+  return action.includes('on') || action.includes('activate') ? 'on' : 'off';
+}
+
+export function activitySource(triggeredBy) {
+  if (!triggeredBy) return 'Manual';
+  const lower = triggeredBy.toLowerCase();
+  if (lower.includes('manual') || lower.includes('web dashboard') || lower.includes('override')) return 'Manual';
+  if (lower.includes('schedule')) return 'Schedule';
+  if (lower.includes('alarm')) return 'Alarm';
+  if (lower.includes('preset')) return 'Preset';
+  if (lower.includes('voice') || lower.includes('alexa') || lower.includes('google')) return 'Voice';
+  if (lower.includes('testing')) return 'Testing';
+  return triggeredBy;
 }

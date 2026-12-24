@@ -1,5 +1,6 @@
+import { keyHeaders, secretKey } from "../_shared/supabase-keys.mjs";
 const SUPABASE_URL = (Deno.env.get("SUPABASE_URL") || "").replace(/\/$/, "");
-const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
+const SUPABASE_SERVICE_ROLE_KEY = secretKey((name: string) => Deno.env.get(name));
 const MQTT_SUPABASE_URL = (Deno.env.get("MQTT_SUPABASE_URL") || "").replace(/\/$/, "");
 const MQTT_SUPABASE_ANON_KEY = Deno.env.get("MQTT_SUPABASE_ANON_KEY") || "";
 const MQTT_INGEST_SECRET = Deno.env.get("MQTT_INGEST_SECRET") || "";
@@ -14,8 +15,7 @@ function json(value: unknown, status = 200) {
 
 function restHeaders(serviceRoleKey: string) {
   return {
-    apikey: serviceRoleKey,
-    Authorization: `Bearer ${serviceRoleKey}`,
+    ...keyHeaders(serviceRoleKey),
     "content-type": "application/json",
   };
 }

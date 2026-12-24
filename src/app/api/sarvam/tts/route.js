@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getAdminSupabase } from "@/lib/adminServer";
+import { allowRequest } from "@/lib/rateLimit";
 
 export async function POST(request) {
   try {
@@ -11,6 +12,10 @@ export async function POST(request) {
     const { data: { user }, error: authError } = await admin.auth.getUser(token);
     if (authError || !user) {
       return NextResponse.json({ error: "Authentication required" }, { status: 401 });
+    }
+
+    if (!allowRequest(`tts:${user.id}`, { limit: 30, windowMs: 60_000 })) {
+      return NextResponse.json({ error: "Too many voice requests. Please wait a minute." }, { status: 429 });
     }
 
     const { text, language = "te-IN" } = await request.json();

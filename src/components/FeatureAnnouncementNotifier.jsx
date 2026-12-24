@@ -78,7 +78,10 @@ export default function FeatureAnnouncementNotifier() {
       nextChannel.on(
         'postgres_changes',
         { event: 'INSERT', schema: 'public', table: 'feature_announcements' },
-        ({ new: announcement }) => handle(announcement),
+        ({ new: announcement }) => {
+          window.dispatchEvent(new CustomEvent('vikatech-feature-announcement', { detail: announcement }));
+          handle(announcement);
+        },
       );
       channel = nextChannel;
       nextChannel.subscribe();

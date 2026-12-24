@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
+import { subscribeLive } from "@/lib/liveSync";
 import { wakeAutomationScheduler } from "@/lib/wakeAutomationScheduler";
 import { speak } from "@/utils/voice";
 import { buildISO, defaultParts, formatAlarmDisplay, validateParts } from "./alarmUtils";
@@ -16,17 +17,17 @@ export default function useAlarmManager() {
   useEffect(() => { (async () => { const { data: { user: currentUser } } = await supabase.auth.getUser(); if (!currentUser) { window.location.href = "/login"; return; } setUser(currentUser); })(); }, []);
   useEffect(() => {
     if (!user) return; let active = true;
-    (async () => { const started = Date.now(); const [a, d] = await Promise.all([
+    (async () => { const [a, d] = await Promise.all([
       supabase.from("alarms").select(alarmSelect).eq("user_id", user.id).order("trigger_at"),
       supabase.from("devices").select("id, name, boards(name, id)").eq("user_id", user.id).order("relay_index"),
-    ]); if (!active) return; if (a.data) setAlarms(a.data); if (d.data) { setDevices(d.data); if (d.data.length) setSelectedDevice(d.data[0].id); } setTimeout(() => active && setLoading(false), Math.max(0, 500 - (Date.now() - started))); })();
+    ]); if (!active) return; if (a.data) setAlarms(a.data); if (d.data) { setDevices(d.data); if (d.data.length) setSelectedDevice(d.data[0].id); } setLoading(false); })();
     return () => { active = false; };
   }, [user]);
   useEffect(() => {
-    if (!user) return; let first = true;
+    if (!user) return;
     const sync = async () => { const { data } = await supabase.from("alarms").select(alarmSelect).eq("user_id", user.id).order("trigger_at"); if (data) setAlarms(data); };
-    const channel = supabase.channel("alarms-realtime").on("postgres_changes", { event: "*", schema: "public", table: "alarms", filter: `user_id=eq.${user.id}` }, sync).subscribe(async (status) => { if (status === "SUBSCRIBED") { if (first) first = false; else await sync(); } });
-    return () => supabase.removeChannel(channel);
+    const channel = supabase.channel("alarms-realtime").on("postgres_changes", { event: "*", schema: "public", table: "alarms", filter: `user_id=eq.${user.id}` }, sync);
+    return subscribeLive(supabase, channel, sync);
   }, [user]);
 
   const closeModal = () => { setShowModal(false); setPickerParts(defaultParts()); setDateError(""); setConfirmed(false); setAlarmAction(true); setEditingAlarm(null); if (devices.length) setSelectedDevice(devices[0].id); };

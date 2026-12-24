@@ -1,4 +1,5 @@
 import { supabase } from '@/lib/supabase';
+import { recordActivity } from '@/lib/activityLogger';
 import { wakeAutomationScheduler } from '@/lib/wakeAutomationScheduler';
 import { speak } from '@/utils/voice';
 import { discoverLocalNode, setLocalDeviceState, triggerLocalAll } from '@/lib/localApi';
@@ -57,7 +58,7 @@ export async function executeVoiceAction(result, { getLatestDevices, applyPreset
           break;
         }
         if (!updateError) {
-          const { error: logError } = await supabase.from('activity_logs').insert({
+          const { error: logError } = await recordActivity(supabase, {
             user_id: user.id,
             device_id: device.id,
             device_name: device.name,
@@ -102,7 +103,7 @@ export async function executeVoiceAction(result, { getLatestDevices, applyPreset
           break;
         }
         if (!updateError) {
-          const { error: logError } = await supabase.from('activity_logs').insert({
+          const { error: logError } = await recordActivity(supabase, {
             user_id: user.id,
             device_id: null,
             device_name: 'All Devices',
@@ -178,7 +179,7 @@ export async function executeVoiceAction(result, { getLatestDevices, applyPreset
             .eq('id', device.id)
             .eq('user_id', user.id);
           if (!updateError) {
-            const { error: logError } = await supabase.from('activity_logs').insert({
+            const { error: logError } = await recordActivity(supabase, {
               user_id: user.id,
               device_id: device.id,
               device_name: device.name,

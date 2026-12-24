@@ -25,7 +25,7 @@ export async function GET(request) {
     {
       user: { id: user.id, email: user.email },
       approval: approval?.[0] || { account_status: 'pending' },
-      staff_access: staffRole === 'sub_admin',
+      staff_access: staffRole === 'sub_admin' || staffRole === 'main_admin',
     },
     { headers: { 'Cache-Control': 'no-store' } },
   );

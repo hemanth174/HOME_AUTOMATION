@@ -407,6 +407,7 @@ function fallbackParseCommand(transcript, devices = [], presets = [], requestedL
 }
 
 export {
+  extractJsonFromText,
   fallbackParseCommand,
   resolveRequestedToggle,
   normalizeCommand,

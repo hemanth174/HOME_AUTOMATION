@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 
+import { allowRequest } from '@/lib/rateLimit';
 import {
+  extractJsonFromText,
   fallbackParseCommand,
   resolveRequestedToggle,
   normalizeCommand,
@@ -23,12 +25,21 @@ export async function POST(request) {
     const { data: { user }, error: authError } = await authClient.auth.getUser();
     if (authError || !user) return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
 
-    const { transcript, currentTime, language = 'en-US', context = [] } = await request.json();
+    if (!allowRequest(`voice:${user.id}`, { limit: 30, windowMs: 60_000 })) {
+      return NextResponse.json({ error: 'Too many voice commands. Please wait a minute.' }, { status: 429 });
+    }
+
+    const { transcript, currentTime: requestedTime, language: requestedLanguage, context = [] } = await request.json();
+    const language = /^[a-z]{2}-[A-Z]{2}$/.test(requestedLanguage || '') ? requestedLanguage : 'en-US';
+    const currentTime = typeof requestedTime === 'string' ? requestedTime.slice(0, 80) : '';
 
     const apiKey = process.env.OPENROUTER_API_KEY;
     const model = process.env.OPENROUTER_MODEL || 'google/gemini-2.5-flash';
 
-    if (!transcript || transcript.trim() === '') {
+    if (typeof transcript === 'string' && transcript.length > 500) {
+      return NextResponse.json({ error: 'Please use a shorter command.' }, { status: 400 });
+    }
+    if (typeof transcript !== 'string' || transcript.trim() === '') {
       return NextResponse.json(
         { actionType: 'UNKNOWN', message: 'No speech transcript received.' },
         { status: 400 }

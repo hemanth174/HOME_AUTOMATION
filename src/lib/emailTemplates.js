@@ -82,3 +82,51 @@ export function analyticsReportEmail({ frequency, startDate, endDate }) {
     }),
   };
 }
+
+export function activityLogReportEmail({ start, end, events, topDevice }) {
+  const url = siteLink('/logs');
+  const note = 'VikaTech keeps activity logs for 14 days. The logs in this report are then deleted, so keep this email if you want a permanent copy.';
+  return {
+    subject: `Your home activity report, ${start} to ${end}`,
+    text: `Your activity report for ${start} to ${end} is attached as a PDF, with every raw record in a CSV file.\n\n${note}\n\nOpen your logs: ${url}`,
+    html: emailFrame({
+      preview: `Your activity from ${start} to ${end} is attached.`,
+      eyebrow: 'Activity report', title: 'Your last 14 days at home',
+      introduction: 'Your activity report is attached as a PDF. The CSV file has every raw record and opens in Excel or Google Sheets.',
+      rows: [['Period', `${start} to ${end}`], ['Switch events', Number(events || 0).toLocaleString('en-IN')],
+        ...(topDevice ? [['Most used device', topDevice]] : [])],
+      action: { label: 'Open activity logs', url },
+      note,
+    }),
+  };
+}
+
+export function verificationCodeEmail(code, purpose) {
+  const verifying = purpose === 'verify_email';
+  const title = verifying ? 'Confirm your email address' : 'Confirm your profile changes';
+  const introduction = verifying
+    ? 'Enter this code in VikaTech to confirm your email address.'
+    : 'Enter this code in VikaTech to confirm changes to your name, email or password.';
+  return {
+    subject: verifying ? 'VikaTech email verification code' : 'VikaTech profile update code',
+    text: `${introduction}\n\nYour code is: ${code}\n\nIt expires in 10 minutes. If you did not request it, change your password.`,
+    html: emailFrame({
+      preview: 'Your VikaTech verification code.', eyebrow: 'Account security', title, introduction,
+      rows: [['Verification code', code], ['Expires in', '10 minutes']],
+      note: 'If you did not request this code, change your password and review your signed-in devices.',
+    }),
+  };
+}
+
+export function welcomeEmail() {
+  return {
+    subject: 'Welcome to VikaTech',
+    text: `Your VikaTech account has been registered. Sign in: ${siteLink('/login')}`,
+    html: emailFrame({
+      preview: 'Your VikaTech account has been registered.', eyebrow: 'Welcome', title: 'Welcome to VikaTech',
+      introduction: 'Your account has been registered. Once it is approved you can control devices, set schedules and alarms, and follow your energy use.',
+      action: { label: 'Sign in', url: siteLink('/login') },
+      note: 'This is an automated message about your new account.',
+    }),
+  };
+}

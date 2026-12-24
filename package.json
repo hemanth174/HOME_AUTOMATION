@@ -10,6 +10,7 @@
     "start": "next start",
     "lint": "eslint",
     "clean": "node -e \"try{require('fs').rmSync('.next',{recursive:true,force:true});console.log('next cache cleared')}catch(e){console.log('nothing to clean')}\"",
+    "test": "node --test tests/*.test.mjs",
     "test:device-management": "node --test tests/device-config-envelope.test.mjs tests/device-management-contract.test.mjs",
     "test:google-home-oauth-bridge": "node --test tests/google-home-oauth-bridge.test.mjs"
   },
@@ -22,7 +23,7 @@
     "lucide-react": "^1.21.0",
     "maplibre-gl": "^6.3.0",
     "next": "^16.5.3",
-    "nodemailer": "^9.0.1",
+    "nodemailer": "^11.1.0",
     "postcss": "^8.5.15",
     "react": "19.3.1",
     "react-dom": "19.3.1",

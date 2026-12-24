@@ -2,6 +2,8 @@
 import { usePathname, useRouter } from "next/navigation";
 import Link from "next/link";
 import { supabase } from "@/lib/supabase";
+import { startPresenceRefresh } from "@/lib/presenceRefresh";
+import { subscribeLive, upsertById } from "@/lib/liveSync";
 import { isBoardOnline } from "@/lib/boardPresence";
 import { ACTIVE_PAGE_SURFACE_CLASSES } from "@/lib/activePageSurface";
 import { useState, useEffect, useRef } from "react";
@@ -172,25 +174,20 @@ export default function Navbar() {
       if (active && !error) setAnnouncements(data || []);
     };
     loadAnnouncements();
-    const channel = supabase
-      .channel(`navbar-announcements-${Date.now()}`)
-      .on(
-        "postgres_changes",
-        { event: "INSERT", schema: "public", table: "feature_announcements" },
-        ({ new: announcement }) => {
-          if (!active) return;
-          setAnnouncements((current) =>
-            [
-              announcement,
-              ...current.filter((item) => item.id !== announcement.id),
-            ].slice(0, 8),
-          );
-        },
+    // FeatureAnnouncementNotifier owns the single Realtime subscription.
+    const addAnnouncement = ({ detail: announcement }) => {
+      if (!active || !announcement?.id) return;
+      setAnnouncements((current) =>
+        [
+          announcement,
+          ...current.filter((item) => item.id !== announcement.id),
+        ].slice(0, 8),
       );
-    channel.subscribe();
+    };
+    window.addEventListener("vikatech-feature-announcement", addAnnouncement);
     return () => {
       active = false;
-      supabase.removeChannel(channel);
+      window.removeEventListener("vikatech-feature-announcement", addAnnouncement);
     };
   }, [user]);
   const unreadAnnouncementCount = announcements.filter(
@@ -442,6 +439,18 @@ export default function Navbar() {
       if (data) setBoards(data);
     };
     fetchBoards();
+    const presence = startPresenceRefresh({
+      refresh: fetchBoards,
+      onTick: () => setBoards((current) => [...current]),
+      slackMs: 10_000,
+    });
+    // The dashboard loads the same rows; reuse them when it is open.
+    const useSharedBoards = (event) => {
+      if (event.detail?.userId !== user.id) return;
+      presence.noteFetch();
+      setBoards(event.detail.boards);
+    };
+    window.addEventListener("vikatech-boards-refreshed", useSharedBoards);
     const channel = supabase
       .channel("navbar-boards-sync")
       .on(
@@ -453,24 +462,34 @@ export default function Navbar() {
           filter: `user_id=eq.${user.id}`,
         },
         (payload) => {
+          presence.noteEvent();
           if (payload.eventType === "UPDATE") {
             setBoards((prev) =>
               prev.map((b) => (b.id === payload.new.id ? payload.new : b)),
             );
           } else if (payload.eventType === "INSERT") {
-            setBoards((prev) => [...prev, payload.new]);
+            setBoards((prev) => upsertById(prev, payload.new));
           } else if (payload.eventType === "DELETE") {
             setBoards((prev) => prev.filter((b) => b.id !== payload.old.id));
           }
         },
-      )
-      .subscribe();
-    const timer = setInterval(() => {
-      fetchBoards();
-    }, 5000);
+      );
+    // On the dashboard this reuses the rows the dashboard has just loaded.
+    let sharedAt = 0;
+    const markShared = () => { sharedAt = Date.now(); };
+    window.addEventListener("vikatech-boards-refreshed", markShared);
+    let joined = false;
+    const stopLive = subscribeLive(supabase, channel, () => {
+      if (!joined) { joined = true; return; }
+      setTimeout(() => {
+        if (Date.now() - sharedAt > 3_000) { presence.noteFetch(); void fetchBoards(); }
+      }, 1_500);
+    });
     return () => {
-      channel.unsubscribe();
-      clearInterval(timer);
+      stopLive();
+      window.removeEventListener("vikatech-boards-refreshed", markShared);
+      presence.stop();
+      window.removeEventListener("vikatech-boards-refreshed", useSharedBoards);
     };
   }, [user]);
   const getOverallWifiStatus = () => {

@@ -1,11 +1,12 @@
 import { NextResponse } from 'next/server';
 import nodemailer from 'nodemailer';
 import { getAdminSupabase } from '@/lib/adminServer';
+import { isAuthorizedCron } from '@/lib/cronAuth';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(request) {
-  if (process.env.CRON_SECRET && request.headers.get('authorization') !== `Bearer ${process.env.CRON_SECRET}`) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  if (!isAuthorizedCron(request)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   const admin = getAdminSupabase();
   if (!admin) return NextResponse.json({ error: 'Admin service is not configured' }, { status: 503 });
   const { error: trashError } = await admin.rpc('purge_expired_trash');

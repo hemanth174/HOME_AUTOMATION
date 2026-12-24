@@ -1,23 +1,33 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
+import { allowRequest } from "@/lib/rateLimit";
 
-async function isAuthenticated(request) {
+const MAX_AUDIO_BYTES = 4 * 1024 * 1024;
+
+async function authenticatedUserId(request) {
   const token = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!token || !url || !key) return false;
+  if (!token || !url || !key) return null;
   const client = createClient(url, key, {
     global: { headers: { Authorization: `Bearer ${token}` } },
     auth: { autoRefreshToken: false, persistSession: false },
   });
   const { data: { user } } = await client.auth.getUser();
-  return Boolean(user);
+  return user?.id || null;
 }
 
 export async function POST(request) {
   try {
-    if (!(await isAuthenticated(request))) {
+    const userId = await authenticatedUserId(request);
+    if (!userId) {
       return NextResponse.json({ success: false, error: "Authentication required" }, { status: 401 });
+    }
+    if (!allowRequest(`stt:${userId}`, { limit: 20, windowMs: 60_000 })) {
+      return NextResponse.json({ success: false, error: "Too many recordings. Please wait a minute." }, { status: 429 });
+    }
+    if (Number(request.headers.get("content-length") || 0) > MAX_AUDIO_BYTES) {
+      return NextResponse.json({ success: false, error: "The recording is too large." }, { status: 413 });
     }
     if (!process.env.SARVAM_API_KEY) {
       return NextResponse.json({ success: false, error: "Sarvam STT is not configured" }, { status: 503 });
@@ -26,7 +36,7 @@ export async function POST(request) {
 
     const audioFile = formData.get("audio");
 
-    if (!audioFile) {
+    if (!audioFile || typeof audioFile === "string") {
       return NextResponse.json(
         {
           success: false,

@@ -59,6 +59,8 @@ export default function useDashboardController() {
   const commandTimesRef = useRef(new Map());
   const inFlightRef = useRef(new Set());
   const groupCommandAtRef = useRef(0);
+  const fetchHistoryRef = useRef(null);
+  const historyFetchedAtRef = useRef(0);
   const viewCookie = user?.id && `vt_device_view_${user.id}`,
     roomCookie = user?.id && `vt_selected_room_${user.id}`,
     collapseCookie = user?.id && `vt_collapsed_rooms_${user.id}`;
@@ -145,7 +147,11 @@ export default function useDashboardController() {
   useEffect(() => {
     if (!user) return;
     let active = true;
+    let lastDailyAt = 0;
     const fetchHistory = async () => {
+      historyFetchedAtRef.current = Date.now();
+      // Daily totals change once a day, so they do not need every refresh.
+      const wantDaily = Date.now() - lastDailyAt > 30 * 60_000;
       const startOfToday = new Date();
       startOfToday.setHours(0, 0, 0, 0);
       const [logs, energy, daily] = await Promise.all([
@@ -164,26 +170,57 @@ export default function useDashboardController() {
           .gte("created_at", startOfToday.toISOString())
           .order("created_at", { ascending: false })
           .limit(1000),
-        supabase
-          .from("daily_analytics")
-          .select("date, total_kwh")
-          .eq("user_id", user.id)
-          .order("date", { ascending: false })
-          .limit(31),
+        wantDaily
+          ? supabase
+              .from("daily_analytics")
+              .select("date, total_kwh")
+              .eq("user_id", user.id)
+              .order("date", { ascending: false })
+              .limit(31)
+          : { data: null },
       ]);
       if (active) {
+        if (daily.data) lastDailyAt = Date.now();
         if (logs.data) setTodayLogs(dedupeActivityLogs(logs.data));
         if (energy.data) setEnergyLogs(dedupeActivityLogs(energy.data));
         if (daily.data) setDailyRows(daily.data);
       }
     };
+    fetchHistoryRef.current = fetchHistory;
     fetchHistory();
-    const timer = setInterval(fetchHistory, 60000);
+    const refreshIfStale = () => {
+      if (document.visibilityState === "visible" &&
+          Date.now() - historyFetchedAtRef.current >= 5 * 60_000) fetchHistory();
+    };
+    const timer = setInterval(refreshIfStale, 60_000);
+    document.addEventListener("visibilitychange", refreshIfStale);
     return () => {
       active = false;
+      fetchHistoryRef.current = null;
       clearInterval(timer);
+      document.removeEventListener("visibilitychange", refreshIfStale);
     };
   }, [user]);
+  // Reload history when a relay or wall switch really changes, instead of
+  // asking the database every minute whether something happened.
+  const deviceStateKey = devices
+    .map((device) => `${device.id}:${device.is_on}:${device.feedback_on}`)
+    .join("|");
+  const seenStateKeyRef = useRef(null);
+  useEffect(() => {
+    if (!user || loading) return undefined;
+    if (seenStateKeyRef.current === null || seenStateKeyRef.current === deviceStateKey) {
+      seenStateKeyRef.current = deviceStateKey;
+      return undefined;
+    }
+    const wait = Math.max(3_000, 15_000 - (Date.now() - historyFetchedAtRef.current));
+    const timer = setTimeout(() => {
+      seenStateKeyRef.current = deviceStateKey;
+      if (document.visibilityState === "visible") fetchHistoryRef.current?.();
+      else historyFetchedAtRef.current = 0;
+    }, wait);
+    return () => clearTimeout(timer);
+  }, [deviceStateKey, loading, user]);
   useEffect(() => {
     if (!user?.id) return undefined;
     const handleActivityCreated = (event) => {
@@ -294,15 +331,21 @@ export default function useDashboardController() {
       let succeeded = 0;
       try {
         reservation = reserveCommand(targets.map(({ device }) => device.id), true);
-        for (const { action, device } of targets) {
-          const result = await dispatchDevice(
-            device,
-            deactivate ? !action.is_on : action.is_on,
-            `Preset: ${preset.name}`,
-          );
-          if (!result.success) throw new Error(`Could not reach ${device.name}. Please retry.`);
-          succeeded += 1;
+        const send = ({ action, device }) => dispatchDevice(
+          device,
+          deactivate ? !action.is_on : action.is_on,
+          `Preset: ${preset.name}`,
+        );
+        let results = [];
+        if (data.isLocalConnected) {
+          // The ESP32 handles one request at a time.
+          for (const target of targets) results.push(await send(target));
+        } else {
+          results = await Promise.all(targets.map(send));
         }
+        succeeded = results.filter((result) => result.success).length;
+        const missed = targets.find((_, index) => !results[index].success);
+        if (missed) throw new Error(`Could not reach ${missed.device.name}. Please retry.`);
         showToast(`${deactivate ? "Deactivated" : "Activated"}: ${preset.name}`);
         return { success: true, succeeded };
       } catch (error) {
@@ -312,7 +355,7 @@ export default function useDashboardController() {
         if (reservation) await releaseCommand(reservation);
       }
     },
-    [devices, dispatchDevice, reserveCommand, releaseCommand, showToast],
+    [data.isLocalConnected, devices, dispatchDevice, reserveCommand, releaseCommand, showToast],
   );
   const isPresetActive = useCallback(
     (preset) => {

@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Check, Laptop, ListFilter, LoaderCircle, MonitorSmartphone, RefreshCw, ShieldCheck, Smartphone, Trash2, X } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { getDeviceId, markDeviceLoggedOut, registerCurrentDevice } from '@/lib/deviceSession';
@@ -8,7 +8,7 @@ import { getDeviceId, markDeviceLoggedOut, registerCurrentDevice } from '@/lib/d
 const DEVICE_FILTER_COOKIE = 'vikatech_device_sessions_tab';
 const DEVICE_FILTERS = [
   { id: 'signed-in', label: 'Signed-in', description: 'Currently connected' },
-  { id: 'denied', label: 'Denied', description: 'Pending or signed out' },
+  { id: 'denied', label: 'Waiting', description: 'Waiting for approval or signed out' },
   { id: 'revoked', label: 'Revoked', description: 'Blocked devices' },
 ];
 
@@ -55,8 +55,10 @@ export default function DeviceSessionsSection() {
   const [activeFilter, setActiveFilter] = useState('signed-in');
   const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
 
-  const loadDevices = useCallback(async () => {
-    setLoading(true);
+  const seenWaitingRef = useRef([]);
+
+  const loadDevices = useCallback(async (background = false) => {
+    if (background !== true) setLoading(true);
     setError('');
     const { data: { session } } = await supabase.auth.getSession();
     if (!session?.access_token) {
@@ -64,7 +66,7 @@ export default function DeviceSessionsSection() {
       setLoading(false);
       return;
     }
-    await registerCurrentDevice().catch(() => {});
+    if (background !== true) await registerCurrentDevice().catch(() => {});
     const deviceId = getDeviceId(session);
     const response = await fetch('/api/device', {
       cache: 'no-store',
@@ -77,11 +79,23 @@ export default function DeviceSessionsSection() {
       return;
     }
     setDevices(payload.devices || []);
+    // A new phone or browser is waiting: show it straight away instead of behind a tab.
+    const waiting = (payload.devices || []).filter((device) => device.status === 'pending').map((device) => device.id);
+    if (waiting.some((id) => !seenWaitingRef.current.includes(id))) setActiveFilter('denied');
+    seenWaitingRef.current = waiting;
     setCurrentDeviceId(payload.currentDeviceId || deviceId);
     setLoading(false);
   }, []);
 
   useEffect(() => { loadDevices(); }, [loadDevices]);
+
+  // A new device can ask for approval while this list is open.
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') void loadDevices(true);
+    }, 15_000);
+    return () => window.clearInterval(timer);
+  }, [loadDevices]);
 
   useEffect(() => {
     const savedFilter = readDeviceFilterCookie();

@@ -5,6 +5,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { supabase } from '@/lib/supabase';
 import { ACTIVE_PAGE_SURFACE_CLASSES } from '@/lib/activePageSurface';
 import NotificationEngine from './NotificationEngine';
+import UserSyncListener from './UserSyncListener';
 import GlobalToast from './GlobalToast';
 import LocalModeBanner from './LocalModeBanner';
 import AccessForbidden from './AccessForbidden';
@@ -28,6 +29,10 @@ import {
 const OAUTH_FLAG_KEY = 'vt_oauth_started';
 const LOCAL_FALLBACK_KEY = 'vt_local_fallback';
 const LOCAL_FALLBACK_AT_KEY = 'vt_local_fallback_at';
+// Moving between pages reuses a check this recent instead of repeating it.
+const ACCESS_RECHECK_MS = 60_000;
+const SESSION_HEARTBEAT_MS = 120_000;
+const FOCUS_HEARTBEAT_MS = 30_000;
 
 function consumeOAuthFlag() {
   try {
@@ -63,6 +68,7 @@ export default function MainLayoutWrapper({ children, className = "" }) {
   const [authNonce, setAuthNonce] = useState(0);
   const userRef = useRef(null);
   const approvedUserRef = useRef(null);
+  const accessCheckedAtRef = useRef(0);
   const [isClientOnline, setIsClientOnline] = useState(true); // Always true initially to match SSR
   // False until a real probe succeeds. Without this, the /local auto-return
   // timer starts during the initial "assume online" state and bounces the
@@ -413,9 +419,18 @@ export default function MainLayoutWrapper({ children, className = "" }) {
         return;
       }
 
+      if (approvedUserRef.current === currentUser.id &&
+          Date.now() - accessCheckedAtRef.current < ACCESS_RECHECK_MS) {
+        setAccess('approved');
+        setAccessPath(cleanPath);
+        setSessionReady(true);
+        return;
+      }
+
       if (isAdminEmail(currentUser.email)) {
         const deviceApproved = await verifyDevice();
         if (!active || !deviceApproved) return;
+        accessCheckedAtRef.current = Date.now();
         approvedUserRef.current = currentUser.id;
         setAccess('approved');
         setAccessPath(cleanPath);
@@ -459,6 +474,7 @@ export default function MainLayoutWrapper({ children, className = "" }) {
         if (approved || payload.staff_access === true) {
           const deviceApproved = await verifyDevice();
           if (!active || !deviceApproved) return;
+          accessCheckedAtRef.current = Date.now();
           approvedUserRef.current = currentUser.id;
           setAccess('approved');
         } else if (rejected) {
@@ -567,7 +583,10 @@ export default function MainLayoutWrapper({ children, className = "" }) {
   useEffect(() => {
     if (!user || deviceAccess !== 'approved' || !requiresApproval) return undefined;
     let active = true;
+    let lastHeartbeatAt = Date.now();
     const heartbeat = async () => {
+      if (document.visibilityState !== 'visible') return;
+      lastHeartbeatAt = Date.now();
       const result = await registerCurrentDevice().catch(() => null);
       if (!active || !result?.response) return;
       if (result.payload?.status === 'revoked') {
@@ -582,12 +601,15 @@ export default function MainLayoutWrapper({ children, className = "" }) {
         router.replace('/device-pending');
       }
     };
-    const interval = window.setInterval(heartbeat, 60000);
-    window.addEventListener('focus', heartbeat);
+    const onFocus = () => {
+      if (Date.now() - lastHeartbeatAt >= FOCUS_HEARTBEAT_MS) void heartbeat();
+    };
+    const interval = window.setInterval(heartbeat, SESSION_HEARTBEAT_MS);
+    window.addEventListener('focus', onFocus);
     return () => {
       active = false;
       window.clearInterval(interval);
-      window.removeEventListener('focus', heartbeat);
+      window.removeEventListener('focus', onFocus);
     };
   }, [deviceAccess, requiresApproval, router, user]);
 
@@ -636,6 +658,7 @@ export default function MainLayoutWrapper({ children, className = "" }) {
         {!fullWidthPage && cleanPath !== '/local' && user && <DashboardTools userId={user.id} />}
         {!fullWidthPage && cleanPath === '/' && user && <DashboardGuidance userId={user.id} pathname={cleanPath} />}
         {!fullWidthPage && <NotificationEngine user={user} />}
+        {!fullWidthPage && <UserSyncListener userId={user?.id} />}
         <GlobalToast />
       </div>
     </div>

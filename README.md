@@ -1,4 +1,4 @@
-# Smart Home Intelligence & Analytics Platform
+# VikaTech smart home platform
 
 [![Next.js](https://img.shields.io/badge/Next.js-16.5.3-black?style=for-the-badge&logo=next.js)](https://nextjs.org/)
 [![Supabase](https://img.shields.io/badge/Supabase-Database-emerald?style=for-the-badge&logo=supabase)](https://supabase.com/)
@@ -24,9 +24,9 @@ The platform operates on a **Dual-Plane Control Architecture** supporting both C
    - Switch toggles made while offline are queued in ESP32 non-volatile storage (NVS).
    - Once internet is restored, the ESP32 automatically flushes queued actions to Supabase with full activity logging preserved.
 
-3. **Bidirectional Hardware XOR Wall Switch Override**:
-   - Supports traditional physical wall switches (GPIO 19, 18, 5, 17) via hardware edge interrupts.
-   - Optoisolated AC current sensing (74HC165 shift register) feeds real-time **AC ON / AC OFF** status back to both the cloud dashboard and local mesh controller.
+3. **Wall switch feedback**:
+   - Reads four switch inputs directly on GPIO 19, 18, 5 and 15, with a 50 ms debounce in the main loop.
+   - Reports each input's **ON / OFF** state to the cloud dashboard and the local mesh leader.
 
 4. **PWA Offline Shell**:
    - Optimized Service Worker (`sw.js`) caches static shell assets and `/_next/static/` JS/CSS bundles.
@@ -52,7 +52,7 @@ This project evolved over 6 months through rigorous prototyping, solving real-wo
 
 ### Phase 4: Distributed Architecture & Fail-Safe Redundancy (Current Production PCB)
 * **Core:** Switched to a **Distributed Node Architecture** where each switchboard has its own ESP32 talking over local WiFi.
-* **Direct GPIO I/O:** This firmware controls relay channels directly through ESP32 GPIO outputs (GPIOs 32, 33, 25, 26) and reads the associated physical switch inputs directly through ESP32 GPIOs (19, 18, 5, 17). No shift registers are used by the current firmware.
+* **Direct GPIO I/O:** This firmware controls relay channels directly through ESP32 GPIO outputs (GPIOs 32, 33, 25, 26) and reads the associated physical switch inputs directly through ESP32 GPIOs (19, 18, 5, 15). No shift registers are used by the current firmware.
 * **Hardware Independence:** Designed to work with any generic ESP32 version.
 * **Hardware Redundancy & Manual Fail-Safe:** If an ESP32 or shift register fails, the physical switches fallback to standard electrical operation, ensuring the home never stops functioning.
 * **Cost Efficiency:** Slashed manufacturing costs from 1,200 INR to **~600 INR** for a 4-channel board (including PCB, components, feedback circuit, and sensor headers).
@@ -65,7 +65,8 @@ This project evolved over 6 months through rigorous prototyping, solving real-wo
    * **1 Leader Node:** Solely communicates with the database via WebSockets and broadcasts local SoftAP REST endpoints (`/api/status`, `/api/devices`, `/api/device/:id/state`).
    * **Follower Nodes:** Communicate directly with the Leader Node over a local network.
    * **Leader Election:** If the active Leader Node goes offline, followers automatically hold an election and assign a new leader.
-2. **Local Alarms & Timers:** When alarms/schedules are configured, they are synced to the ESP32's local EEPROM. The board runs its own hardware timers, ensuring scheduled events trigger even if the internet is disconnected or the website is closed.
+   * **Known issue:** in the current `esp32.cpp`, local commands to a follower board return 404. The fix is in [`hardware/firmware/vikatech_board_candidate`](hardware/firmware/vikatech_board_candidate/README.md) and needs a bench test.
+2. **Server-run alarms and schedules:** The MQTT backend runs them, so they work with the website closed. The board does not store or run them itself, so they need the internet and a running backend. See [`supabase/server_automation.md`](supabase/server_automation.md).
 3. **Modular Expansion Headers:** Includes standard plug-and-play headers for optional rotary encoders, OLED screens, light detectors, motion sensors, and millimeter-wave human presence modules.
 
 ---
@@ -75,7 +76,7 @@ This project evolved over 6 months through rigorous prototyping, solving real-wo
 * **Sub-30ms Local Mesh Controller (`/local`):** In-app dedicated control dashboard featuring micro-loaders, latency monitoring, optimistic toggles, and scenario guides.
 * **Multilingual AI Assistant (Aura):** Built-in text-to-speech voice assistant supporting **English, Telugu (తెలుగు), and Hindi (हिन्दी)**. Supports website navigation guides, smart control commands, and terms & conditions summaries.
 * **Data Log Compaction (Optimized DB Storage):** Uses a two-tier database strategy:
-  * **Daily Logs Table:** Tracks raw status changes (cleared automatically every 7 days).
+  * **Daily Logs Table:** Tracks raw status changes for 14 days. The owner is then emailed a PDF report with a CSV of every raw record, and only emailed logs are deleted. Run `supabase/activity_log_retention.sql` to turn this on.
   * **Daily Summary Table:** A background function summarizes usage patterns into exactly 1 consolidated row per user per day.
 * **Real-time Synchronization:** Built-in Supabase PostgreSQL Realtime channels sync states across all connected client devices in milliseconds.
 * **PWA Capability:** Fully installable progressive web application with responsive UI styled for mobile, tablet, and desktop layouts.
@@ -98,11 +99,11 @@ finalzzz_antigravity/
 ├── scripts/          # Feature announcements and product-guide generation
 ├── docs/             # Product manuals and implementation guides
 ├── output/pdf/       # Generated hardware manuals
-├── hardware/         # ESP32 firmware projects
+├── hardware/         # Handheld remote firmware and the next board firmware candidate
 ├── desktop/          # Separate Electron desktop app
 ├── mobile/           # Separate Capacitor Android app
 ├── tests/            # Node.js tests
-├── esp32.cpp         # ESP32 firmware source
+├── esp32.cpp         # Current board firmware; the Admin Panel builds customer files from it
 └── package.json      # Website dependencies and commands
 ```
 
@@ -185,19 +186,51 @@ cd HOME_AUTOMATION
 # 2. Install dependencies
 npm install
 
-# 3. Start local development server
+# 3. Create your private settings file, then fill in the values
+cp .env.example .env.local
+
+# 4. Start local development server
 npm run dev
 ```
 
+On Windows PowerShell, use `Copy-Item .env.example .env.local` for step 3.
+
 Open [http://localhost:3000](http://localhost:3000) in your browser to view the application locally.
+
+### Checks before you deploy
+
+```bash
+npm ci
+npm test
+npm run build
+```
+
+### Security rules
+
+- Never commit `.env.local`, generated `.ino` files, or any service-role key. Git
+  history keeps a key after the file is deleted, so a leaked key must be replaced.
+- `CRON_SECRET` is required. The cron routes reject every call without it.
+- `PROVISIONING_ENCRYPTION_KEY` also signs email verification codes.
+- `/api/send-email` is closed. Add a purpose-built route with a fixed template and
+  a verified recipient instead of accepting an address from the browser.
+- Run [`supabase/security_audit_checks.sql`](supabase/security_audit_checks.sql)
+  after changing tables or policies.
+
+### Database usage rules
+
+- Use Realtime for changes. Do not add short polling timers.
+- For board status, use `startPresenceRefresh` from `src/lib/presenceRefresh.js`.
+- Always filter Realtime subscriptions by `user_id`, and pause timers in hidden tabs.
+- Update many devices with one `.in('id', ids)` request, not one request each.
 
 ### ESP32 local connection
 
 The `/local` page connects directly from the browser to the ESP32 over HTTP. It
 does not route hardware commands through Next.js or Supabase:
 
-1. Power the board and connect the phone/computer to `HOME-AUTO-LEADER` with
-   password `12345678` when the home router is unavailable.
+1. When the home router is unavailable, connect the phone or computer to the
+   board's own Wi-Fi. Its name and password are unique to each installation and
+   are set in the generated firmware.
 2. Open the website, allow the browser's **Local network access** permission,
    and open **Local Control**.
 3. The page probes `http://192.168.4.1` and `http://home-automation.local` in

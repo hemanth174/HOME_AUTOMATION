@@ -1,18 +1,28 @@
 'use client';
 
 import AppSelect from '@/components/AppSelect';
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { RotateCcw, ScrollText, Search, SlidersHorizontal, X } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import Toast from '@/components/Toast';
-import { dedupeActivityLogs } from '@/lib/activityLogUtils';
+import { activitySource, activityState, dedupeActivityLogs } from '@/lib/activityLogUtils';
+import { subscribeLive } from '@/lib/liveSync';
+import { flushActivity } from '@/lib/activityLogger';
+
+const PAGE_SIZE = 200;
+const RETENTION_DAYS = 14;
 
 export default function LogsPage() {
   const [user, setUser] = useState(null);
-  const [logs, setLogs] = useState([]);
   const [boards, setBoards] = useState([]);
   const [devices, setDevices] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [hasOlder, setHasOlder] = useState(false);
+  const [loadingOlder, setLoadingOlder] = useState(false);
+  // Raw rows. Duplicates are hidden only when shown, so paging stays correct.
+  const [rawLogs, setRawLogs] = useState([]);
+  const logs = useMemo(() => dedupeActivityLogs(rawLogs), [rawLogs]);
+  const loadedRef = useRef(PAGE_SIZE);
   const [search, setSearch] = useState('');
   const [boardFilter, setBoardFilter] = useState('all');
   const [deviceFilter, setDeviceFilter] = useState('all');
@@ -38,103 +48,77 @@ export default function LogsPage() {
     checkAuth();
   }, []);
 
-  // Fetch logs
-  useEffect(() => {
+  // Loads everything that is currently on screen in one go.
+  const fetchLogs = useCallback(async () => {
     if (!user) return;
-    let active = true;
-
-    const fetchLogs = async () => {
-      const startTime = Date.now();
-      try {
-        const [logsRes, boardsRes, devicesRes] = await Promise.all([
-          supabase
-            .from('activity_logs')
-            .select('id, created_at, action, device_name, triggered_by, device_id')
-            .eq('user_id', user.id)
-            .order('created_at', { ascending: false })
-            .limit(100),
-          supabase
-            .from('boards')
-            .select('id, name, board_identifier')
-            .eq('user_id', user.id),
-          supabase
-            .from('devices')
-            .select('id, name, board_id')
-            .eq('user_id', user.id)
-        ]);
-
-        if (active) {
-          if (logsRes.data) setLogs(dedupeActivityLogs(logsRes.data));
-          if (boardsRes.data) setBoards(boardsRes.data);
-          if (devicesRes.data) setDevices(devicesRes.data);
-        }
-      } catch (err) {
-        console.warn('Logs table might not exist yet:', err);
-      }
-
-      const elapsed = Date.now() - startTime;
-      const remaining = Math.max(0, 500 - elapsed);
-      setTimeout(() => {
-        if (active) setLoading(false);
-      }, remaining);
-    };
-
-    fetchLogs();
-
-    return () => {
-      active = false;
-    };
+    const wanted = Math.min(loadedRef.current, 1000);
+    const [logsRes, boardsRes, devicesRes] = await Promise.all([
+      supabase
+        .from('activity_logs')
+        .select('id, created_at, action, device_name, triggered_by, device_id')
+        .eq('user_id', user.id)
+        .order('created_at', { ascending: false })
+        .limit(wanted),
+      supabase.from('boards').select('id, name, board_identifier').eq('user_id', user.id),
+      supabase.from('devices').select('id, name, board_id').eq('user_id', user.id),
+    ]);
+    if (logsRes.data) {
+      const oldest = logsRes.data.at(-1)?.created_at;
+      const full = logsRes.data.length === wanted;
+      // Keep older pages the person has already opened.
+      setRawLogs((prev) => (full
+        ? [...logsRes.data, ...prev.filter((log) => new Date(log.created_at) < new Date(oldest))]
+        : logsRes.data));
+      setHasOlder((older) => full && (older || loadedRef.current <= wanted));
+    } else {
+      setToast('Could not load activity logs. Check your connection.');
+    }
+    if (boardsRes.data) setBoards(boardsRes.data);
+    if (devicesRes.data) setDevices(devicesRes.data);
+    setLoading(false);
   }, [user]);
+
+  useEffect(() => { void fetchLogs(); }, [fetchLogs]);
+
+  const loadOlder = async () => {
+    const oldest = rawLogs.at(-1);
+    if (!oldest || loadingOlder) return;
+    setLoadingOlder(true);
+    const { data, error } = await supabase
+      .from('activity_logs')
+      .select('id, created_at, action, device_name, triggered_by, device_id')
+      .eq('user_id', user.id)
+      .lte('created_at', oldest.created_at)
+      .order('created_at', { ascending: false })
+      .limit(PAGE_SIZE);
+    setLoadingOlder(false);
+    if (error) { setToast('Could not load older logs. Please retry.'); return; }
+    loadedRef.current += PAGE_SIZE;
+    setHasOlder(data.length === PAGE_SIZE);
+    setRawLogs((prev) => {
+      const known = new Set(prev.map((log) => log.id));
+      return [...prev, ...data.filter((log) => !known.has(log.id))];
+    });
+  };
 
   // Realtime subscription
   useEffect(() => {
-    if (!user) return;
-
+    if (!user) return undefined;
     const channel = supabase
       .channel('activity-logs-realtime')
       .on(
         'postgres_changes',
-        {
-          event: 'INSERT',
-          schema: 'public',
-          table: 'activity_logs',
-          filter: `user_id=eq.${user.id}`
-        },
+        { event: 'INSERT', schema: 'public', table: 'activity_logs', filter: `user_id=eq.${user.id}` },
         (payload) => {
-          setLogs((prev) => dedupeActivityLogs([
-            payload.new,
-            ...prev.filter((log) => log.id !== payload.new.id),
-          ]).slice(0, 100));
+          setRawLogs((prev) => [payload.new, ...prev.filter((log) => log.id !== payload.new.id)]
+            .sort((a, b) => new Date(b.created_at) - new Date(a.created_at)));
         }
-      )
-      .on(
-        'postgres_changes',
-        {
-          event: 'DELETE',
-          schema: 'public',
-          table: 'activity_logs',
-        },
-        (payload) => {
-          if (payload.old?.id) {
-            setLogs((prev) => prev.filter((log) => log.id !== payload.old.id));
-          } else {
-            // When replica identity omits the deleted row ID, reload the current user's list.
-            void supabase
-              .from('activity_logs')
-              .select('id, created_at, action, device_name, triggered_by, device_id')
-              .eq('user_id', user.id)
-              .order('created_at', { ascending: false })
-              .limit(100)
-              .then(({ data, error }) => {
-                if (!error && data) setLogs(dedupeActivityLogs(data));
-              });
-          }
-        }
-      )
-      .subscribe();
-
-    return () => supabase.removeChannel(channel);
-  }, [user]);
+      );
+    return subscribeLive(supabase, channel, async () => {
+      await flushActivity(supabase, user.id);
+      await fetchLogs();
+    });
+  }, [user, fetchLogs]);
 
   const handleClearLogs = () => {
     setShowConfirmModal(true);
@@ -144,7 +128,8 @@ export default function LogsPage() {
     try {
       const { error } = await supabase.rpc('move_to_trash', { p_kind: 'activity_log' });
       if (error) throw error;
-      setLogs([]);
+      setRawLogs([]);
+      setHasOlder(false);
       setToast('Logs moved to Trash for 30 days');
       setShowConfirmModal(false);
     } catch (e) {
@@ -160,17 +145,7 @@ export default function LogsPage() {
     return board ? board.board_identifier : 'board_main';
   };
 
-  const getTriggerSource = (triggered_by) => {
-    if (!triggered_by) return 'Manual';
-    const lower = triggered_by.toLowerCase();
-    if (lower.includes('manual') || lower.includes('web dashboard') || lower.includes('override')) return 'Manual';
-    if (lower.includes('schedule')) return 'Schedule';
-    if (lower.includes('alarm')) return 'Alarm';
-    if (lower.includes('preset')) return 'Preset';
-    if (lower.includes('voice') || lower.includes('alexa') || lower.includes('google')) return 'Voice';
-    if (lower.includes('testing')) return 'Testing';
-    return triggered_by;
-  };
+  const getTriggerSource = activitySource;
 
   const getOrdinalSuffix = (day) => {
     if (day > 3 && day < 21) return 'th';
@@ -196,10 +171,7 @@ export default function LogsPage() {
     return `${day}${getOrdinalSuffix(day)} ${month} ${formattedHours}:${formattedMinutes}:${formattedSeconds} ${ampm}`;
   };
 
-  const getLogState = (log) => {
-    const action = String(log.action || '').toLowerCase();
-    return action.includes('on') || action.includes('activate') ? 'on' : 'off';
-  };
+  const getLogState = activityState;
 
   const filterOptions = useMemo(() => {
     const boardIds = new Set();
@@ -249,8 +221,6 @@ export default function LogsPage() {
         ? new Date(new Date().setHours(0, 0, 0, 0)).getTime()
         : dateFilter === '7'
           ? now - 7 * 24 * 60 * 60 * 1000
-          : dateFilter === '30'
-            ? now - 30 * 24 * 60 * 60 * 1000
             : null;
 
     return logs.filter((log) => {
@@ -284,7 +254,7 @@ export default function LogsPage() {
       <div className="ml-1 mb-6 flex flex-wrap items-center justify-between gap-4">
         <div className="flex flex-col gap-1">
           <h1 className="text-xl font-black uppercase tracking-wider text-text">Activity Logs</h1>
-          <span className="text-xs font-bold text-text-muted">A history of state changes and triggers across your home.</span>
+          <span className="text-xs font-bold text-text-muted">Kept for {RETENTION_DAYS} days. We email you a PDF report before older logs are deleted.</span>
         </div>
 
         {logs.length > 0 && (
@@ -341,7 +311,7 @@ export default function LogsPage() {
               <p className="text-xs text-text-muted font-semibold leading-relaxed">
                   {hasActiveFilters
                     ? 'We couldn\'t find any logs matching your filter query. Try searching another term.'
-                  : 'Historical events and relay triggers will be shown here. Logs older than 7 days are automatically cleared.'}
+                  : 'Switch events will be shown here. Logs are kept for 14 days, then emailed to you as a PDF report.'}
               </p>
             </div>
           </div>
@@ -349,7 +319,7 @@ export default function LogsPage() {
           <>
           <div className="divide-y divide-border/30 sm:hidden">
             {filteredLogs.map((log) => {
-              const isActionOn = log.action?.toLowerCase().includes('on') || log.action?.toLowerCase().includes('activate');
+              const isActionOn = getLogState(log) === 'on';
               return (
                 <article key={log.id} className="flex items-center justify-between gap-3 p-4">
                   <div className="min-w-0">
@@ -376,7 +346,7 @@ export default function LogsPage() {
               </thead>
               <tbody className="divide-y divide-border/20 text-xs font-semibold text-text">
                 {filteredLogs.map((log) => {
-                  const isActionOn = log.action?.toLowerCase().includes('on') || log.action?.toLowerCase().includes('activate');
+                  const isActionOn = getLogState(log) === 'on';
                   const boardIdentifier = getBoardIdentifier(log);
                   const triggerSource = getTriggerSource(log.triggered_by);
                   
@@ -412,6 +382,18 @@ export default function LogsPage() {
             </table>
           </div>
           </>
+        )}
+        {!loading && hasOlder && (
+          <div className="border-t border-border/40 p-4 text-center">
+            <button
+              type="button"
+              onClick={loadOlder}
+              disabled={loadingOlder}
+              className="min-h-11 rounded-xl border border-border bg-card px-5 text-xs font-extrabold text-text transition-colors hover:border-accent hover:text-accent disabled:opacity-50"
+            >
+              {loadingOlder ? 'Loading' : 'Show older logs'}
+            </button>
+          </div>
         )}
       </div>
     </div>
@@ -534,7 +516,6 @@ export default function LogsPage() {
                       <option value="all">Any time</option>
                       <option value="today">Today</option>
                       <option value="7">Last 7 days</option>
-                      <option value="30">Last 30 days</option>
                     </AppSelect>
                   </label>
                 </div>

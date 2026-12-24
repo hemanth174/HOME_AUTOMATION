@@ -28,8 +28,9 @@ are kept stable because the guides refer to them directly.
 | Admin and support | `admin_staff_support.sql`, `admin_feature_permissions.sql`, `admin_meeting_realtime.sql`, `approve_initial_sub_admin.sql`, `support_ticket_lifecycle.sql`, `user_trash.sql` |
 | Device and ESP32 | `device_management.sql`, `esp32_management.sql`, `board_presence_server_time.sql`, `device_power_notifications.sql`, `esp32_automation_fallback.sql` |
 | MQTT and schedules | `mqtt_server_control.sql`, `mqtt_dispatch.sql`, `schedules_one_time.sql` |
-| App data and reports | `app_settings.sql`, `app_feedback.sql`, `feature_announcements.sql`, `analytics_email_reports.sql`, `analytics_runtime_case_fix.sql` |
+| App data and reports | `app_settings.sql`, `app_feedback.sql`, `feature_announcements.sql`, `analytics_email_reports.sql`, `activity_log_retention.sql` (14-day logs with emailed PDF), `live_updates.sql` (live changes on every screen), `analytics_runtime_case_fix.sql` |
 | Integrations | `google_homegraph.sql`, `vikatech_meetings_release.sql` |
+| Checks and tuning | `security_audit_checks.sql` (read-only), `performance_indexes.sql` (optional) |
 
 `analytics_runtime_case_fix.sql` is a targeted repair script. Apply it only
 when its documented runtime issue is present. Apply `approve_initial_sub_admin.sql`

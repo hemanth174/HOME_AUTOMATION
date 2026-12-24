@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { supabase } from "@/lib/supabase";
+import { subscribeLive } from "@/lib/liveSync";
 import Toast from "@/components/Toast";
 import ConfirmModal from "@/components/ConfirmModal";
 import { Trash2 } from "lucide-react";
@@ -48,29 +49,8 @@ export default function BoardsPage() {
 
   useEffect(() => {
     if (!user) return;
-    let cancelled = false;
-    const startTime = Date.now();
-
-    supabase
-      .from("boards")
-      .select("id, name, board_identifier")
-      .eq("user_id", user.id)
-      .order("created_at")
-      .then(({ data }) => {
-        if (cancelled) return;
-        if (data) setBoards(data);
-
-        const elapsed = Date.now() - startTime;
-        const remaining = Math.max(0, 500 - elapsed);
-        setTimeout(() => {
-          if (!cancelled) setLoading(false);
-        }, remaining);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [user]);
+    void fetchBoards();
+  }, [user, fetchBoards]);
 
   // Realtime subscription
   useEffect(() => {
@@ -101,13 +81,9 @@ export default function BoardsPage() {
             setBoards((prev) => prev.filter((b) => b.id !== payload.old.id));
           }
         },
-      )
-      .subscribe();
-
-    return () => {
-      supabase.removeChannel(channel);
-    };
-  }, [user]);
+      );
+    return subscribeLive(supabase, channel, fetchBoards);
+  }, [user, fetchBoards]);
 
   const addBoard = async (e) => {
     e.preventDefault();

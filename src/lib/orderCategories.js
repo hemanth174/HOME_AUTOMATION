@@ -72,6 +72,8 @@ export const STAGES = ['Received', 'Survey', 'Quoting', 'Manufacturing', 'Shippi
 
 export function generateOrderId() {
   const ts = Date.now().toString(36).toUpperCase();
-  const rand = Math.random().toString(36).slice(2, 6).toUpperCase();
+  // The tracking page opens with this ID alone, so it must be hard to guess.
+  const alphabet = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+  const rand = Array.from(crypto.getRandomValues(new Uint8Array(12)), (byte) => alphabet[byte % 32]).join('');
   return `EW-${ts}${rand}`;
 }

@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { authenticateUser } from '@/lib/adminServer';
+import { canManageSessions, sessionIdFromRequest, sessionNeedsWrite } from '@/lib/deviceSessionServer';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -11,7 +12,9 @@ function cleanText(value, maxLength) {
 }
 
 function getDeviceId(request, payload = {}) {
-  return cleanText(payload.deviceId || request.headers.get('x-device-id'), 128);
+  // Trust the session ID inside the verified token. The value sent by the page
+  // is only a fallback, because a caller could copy another device's ID.
+  return sessionIdFromRequest(request) || cleanText(payload.deviceId || request.headers.get('x-device-id'), 128);
 }
 
 function isMissingDeviceTable(error) {
@@ -144,6 +147,13 @@ export async function POST(request) {
     );
   }
 
+  if (!sessionNeedsWrite(existing, { deviceName, platform, userAgent })) {
+    return NextResponse.json(
+      { status: existing.status, device: existing, requiresApproval: existing.status === 'pending' },
+      { headers: { 'Cache-Control': 'no-store' } },
+    );
+  }
+
   const now = new Date().toISOString();
   const { data, error } = await auth.admin
     .from('user_devices')
@@ -182,6 +192,15 @@ export async function PATCH(request) {
   }
   if (action !== 'logout' && !rowId) {
     return NextResponse.json({ error: 'A device record is required.' }, { status: 400 });
+  }
+
+  if (action !== 'logout') {
+    // Without this check a waiting or revoked device could approve itself.
+    const { data: caller, error: callerError } = await findDevice(auth.admin, auth.user.id, deviceId);
+    if (callerError) return serverError(callerError);
+    if (!canManageSessions(caller)) {
+      return NextResponse.json({ error: 'Use an approved device to manage signed-in devices.' }, { status: 403 });
+    }
   }
 
   let query = auth.admin.from('user_devices').select(DEVICE_SELECT).eq('user_id', auth.user.id);

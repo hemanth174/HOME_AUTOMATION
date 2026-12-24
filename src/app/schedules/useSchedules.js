@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
+import { subscribeLive } from "@/lib/liveSync";
 import { wakeAutomationScheduler } from "@/lib/wakeAutomationScheduler";
 import { DAY_NAMES, formatScheduleDate, formatTime, getCurrentTime, normalizeDays, toDateInputValue, validateScheduleDate, validateTime } from "./scheduleUtils";
 
@@ -22,14 +23,14 @@ export default function useSchedules() {
   const fetchSchedules = useCallback(async () => { const { data } = await supabase.from("schedules").select(SELECT).eq("user_id", user.id).order("time"); if (data) setSchedules(data); }, [user]);
   useEffect(() => {
     if (!user) return;
-    let active = true; const started = Date.now();
-    Promise.all([supabase.from("schedules").select(SELECT).eq("user_id", user.id).order("time"), supabase.from("devices").select("id, name, boards(name, id)").eq("user_id", user.id).order("relay_index")]).then(([scheduleRes, deviceRes]) => { if (!active) return; if (scheduleRes.data) setSchedules(scheduleRes.data); if (deviceRes.data) setDevices(deviceRes.data); setTimeout(() => active && setLoading(false), Math.max(0, 500 - (Date.now() - started))); });
+    let active = true;
+    Promise.all([supabase.from("schedules").select(SELECT).eq("user_id", user.id).order("time"), supabase.from("devices").select("id, name, boards(name, id)").eq("user_id", user.id).order("relay_index")]).then(([scheduleRes, deviceRes]) => { if (!active) return; if (scheduleRes.data) setSchedules(scheduleRes.data); if (deviceRes.data) setDevices(deviceRes.data); setLoading(false); });
     return () => { active = false; };
   }, [user]);
   useEffect(() => {
-    if (!user) return; let first = true;
-    const channel = supabase.channel("schedules-realtime").on("postgres_changes", { event: "*", schema: "public", table: "schedules", filter: `user_id=eq.${user.id}` }, fetchSchedules).subscribe((status) => { if (status === "SUBSCRIBED") { if (first) first = false; else fetchSchedules(); } });
-    return () => supabase.removeChannel(channel);
+    if (!user) return;
+    const channel = supabase.channel("schedules-realtime").on("postgres_changes", { event: "*", schema: "public", table: "schedules", filter: `user_id=eq.${user.id}` }, fetchSchedules);
+    return subscribeLive(supabase, channel, fetchSchedules);
   }, [user, fetchSchedules]);
 
   const closeModal = useCallback(() => { setShowModal(false); setScheduleDays([]); setScheduleTime(getCurrentTime()); setScheduleAction(true); setScheduleMode("weekly"); setScheduleDate(toDateInputValue()); setTimeConfirmed(false); setTimeError(""); setEditingSchedule(null); setSelectedDevices([]); }, []);

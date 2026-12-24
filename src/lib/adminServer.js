@@ -24,8 +24,9 @@ export async function getStaffRole(admin, user) {
 }
 
 export async function getStaffAccess(admin, user) {
-  if (isAdminEmail(user?.email)) return { role: 'main_admin', permissions: null };
+  // An unconfirmed address proves nothing, so it must never grant admin access.
   if (!user?.email || !user.email_confirmed_at) return { role: null, permissions: null };
+  if (isAdminEmail(user.email)) return { role: 'main_admin', permissions: null };
   const { data, error } = await admin.from('admin_staff').select('role, active, permissions')
     .eq('email', user.email.trim().toLowerCase()).maybeSingle();
   if (error || !data?.active || data.role !== 'sub_admin') return { role: null, permissions: null };
@@ -40,4 +41,23 @@ export async function requireAdmin(request, { allowSubAdmin = false, permission 
     return { error: 'Admin access required', status: 403 };
   }
   return { ...auth, role, permissions };
+}
+
+const EMAIL_CACHE_MS = 5 * 60 * 1000;
+let emailCache = { at: 0, map: null };
+
+// The hardware page refreshes often. Listing every account on each refresh is
+// slow, so owner emails are reused for five minutes.
+export async function getUserEmailMap(admin) {
+  if (emailCache.map && Date.now() - emailCache.at < EMAIL_CACHE_MS) return emailCache.map;
+  const map = new Map();
+  for (let page = 1; page <= 20; page += 1) {
+    const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 1000 });
+    if (error) throw error;
+    const users = data?.users || [];
+    for (const user of users) map.set(user.id, user.email || 'Unknown user');
+    if (users.length < 1000) break;
+  }
+  emailCache = { at: Date.now(), map };
+  return map;
 }

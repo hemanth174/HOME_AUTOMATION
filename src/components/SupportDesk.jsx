@@ -130,7 +130,7 @@ export default function SupportDesk({ staffMode = false, mainAdmin = false, canC
   const sendTyping = useCallback((id, typing) => {
     if (!id) return;
     if (typing) {
-      if (Date.now() - typingHeartbeatAt.current < 2_500) return;
+      if (Date.now() - typingHeartbeatAt.current < 5_000) return;
       typingHeartbeatAt.current = Date.now();
     } else {
       typingHeartbeatAt.current = 0;
@@ -146,15 +146,23 @@ export default function SupportDesk({ staffMode = false, mainAdmin = false, canC
     typingHeartbeatAt.current = 0;
     if (!selectedId || showDeleted) return undefined;
     let active = true;
+    let lastActivityAt = Date.now();
+    let lastPollAt = 0;
     const poll = async () => {
       if (document.visibilityState !== 'visible') return;
+      const now = Date.now();
+      if (typingHeartbeatAt.current) lastActivityAt = now;
+      // Slow down when nobody has typed for two minutes.
+      if (now - lastActivityAt > 120_000 && now - lastPollAt < 20_000) return;
+      lastPollAt = now;
       try {
         const state = await api(`/api/support/tickets/${selectedId}/typing`);
+        if (state.customer || state.staff) lastActivityAt = Date.now();
         if (active) setRemoteTyping(state);
       } catch { if (active) setRemoteTyping({ customer: false, staff: false }); }
     };
     void poll();
-    const timer = window.setInterval(poll, 2_500);
+    const timer = window.setInterval(poll, 5_000);
     return () => {
       active = false;
       window.clearInterval(timer);

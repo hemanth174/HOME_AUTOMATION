@@ -104,11 +104,13 @@ export default function VoiceControl({ devices: propDevices, boards: propBoards,
 
   // Fetch missing prop data on mount if self-contained
   useEffect(() => {
+    // An empty list from the parent is a real answer, not missing data.
+    if (propDevices && propBoards && propPresets) return;
     const fetchMissingData = async () => {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return;
 
-      if (!propDevices || propDevices.length === 0) {
+      if (!propDevices) {
         const { data: devs, error } = await supabase
           .from('devices')
           .select('id, name, is_on, board_id, relay_index, boards(name, board_identifier)')
@@ -122,7 +124,7 @@ export default function VoiceControl({ devices: propDevices, boards: propBoards,
           }));
         }
       }
-      if (!propBoards || propBoards.length === 0) {
+      if (!propBoards) {
         const { data: bds, error } = await supabase
           .from('boards')
           .select('id, name, board_identifier')
@@ -131,7 +133,7 @@ export default function VoiceControl({ devices: propDevices, boards: propBoards,
           boardsRef.current = bds;
         }
       }
-      if (!propPresets || propPresets.length === 0) {
+      if (!propPresets) {
         const { data: prs, error } = await supabase
           .from('presets')
           .select('id, name, actions')
@@ -152,11 +154,20 @@ export default function VoiceControl({ devices: propDevices, boards: propBoards,
 
   // The 'speak' function is now imported from @/utils/voice to guarantee the exact same voice globally
 
-  // Realtime WebSocket: devices + boards
+  // Realtime WebSocket: devices + boards. The dashboard already passes live
+  // data, so only pages that use this component alone need subscriptions.
+  const parentIsLive = Boolean(propDevices && propBoards);
   useEffect(() => {
+    if (parentIsLive) return undefined;
+    let cancelled = false;
+    let channels = [];
+    const subscribe = async () => {
+    const { data: { session } } = await supabase.auth.getSession();
+    if (cancelled || !session?.user?.id) return;
+    const filter = `user_id=eq.${session.user.id}`;
     const deviceCh = supabase
       .channel('vc-devices-rt')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'devices' },
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'devices', filter },
         ({ eventType, new: n, old: o }) => {
           if (eventType === 'INSERT') {
             if (!devicesRef.current.find(d => d.id === n.id))
@@ -180,7 +191,7 @@ export default function VoiceControl({ devices: propDevices, boards: propBoards,
 
     const boardCh = supabase
       .channel('vc-boards-rt')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'boards' },
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'boards', filter },
         ({ eventType, new: n, old: o }) => {
           if (eventType === 'INSERT') {
             if (!boardsRef.current.find(b => b.id === n.id))
@@ -193,11 +204,15 @@ export default function VoiceControl({ devices: propDevices, boards: propBoards,
         })
       .subscribe();
 
-    return () => {
-      supabase.removeChannel(deviceCh);
-      supabase.removeChannel(boardCh);
+    channels = [deviceCh, boardCh];
     };
-  }, []); // mount-once; refs stay current via sync effects above
+    void subscribe();
+
+    return () => {
+      cancelled = true;
+      channels.forEach((channel) => supabase.removeChannel(channel));
+    };
+  }, [parentIsLive]); // refs stay current via sync effects above
 
   // Enrich the device rows with board identity so local commands are routed
   // to the owning ESP32, not just to a relay number shared by every board.

@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getAdminSupabase } from '@/lib/adminServer';
+import { isAuthorizedCron } from '@/lib/cronAuth';
 import { isBoardRecentlyOnline } from '@/lib/boardPresence';
 import {
   DEFAULT_NOTIFICATION_SETTINGS,
@@ -134,10 +135,9 @@ async function runSchedules(admin, getSettings, now, stats) {
 async function runDailyChecks(admin, getSettings, devices, boards, now, stats) {
   if (!devices?.length) return;
 
+  // The caller runs this only on the five-minute mark.
   const liveBoards = new Set((boards || []).filter((board) => isBoardRecentlyOnline(board, now, DEVICE_OFFLINE_AFTER_MS)).map((board) => board.id));
 
-  const energyDue =
-    Math.floor(now.getTime() / 60000) % ENERGY_INTERVAL_MINUTES === 0;
   const devicesByUser = groupByUser(devices.filter((device) => liveBoards.has(device.board_id)));
 
   for (const [userId, userDevices] of devicesByUser.entries()) {
@@ -148,7 +148,7 @@ async function runDailyChecks(admin, getSettings, devices, boards, now, stats) {
       const bounds = getLocalDayBounds(now, settings.timezone);
       const ghostDue =
         settings.notify_ghost && bounds.localHour === settings.ghost_summary_hour;
-      const energyDueForUser = settings.notify_energy && energyDue;
+      const energyDueForUser = settings.notify_energy;
       if (!ghostDue && !energyDueForUser) continue;
 
       const deviceIds = userDevices.map((device) => device.id);
@@ -225,6 +225,26 @@ async function runDailyChecks(admin, getSettings, devices, boards, now, stats) {
   }
 }
 
+const ALERT_HISTORY_LIMIT = 1000;
+
+// Load the newest offline/online alert for every board in one query.
+async function loadLatestDeviceAlerts(admin, userIds) {
+  const latest = new Map();
+  if (!userIds.length) return { latest, complete: true, error: null };
+  const { data, error } = await admin
+    .from('user_notifications')
+    .select('id, type, created_at, data')
+    .in('user_id', userIds)
+    .in('type', ['device_offline', 'device_online'])
+    .order('created_at', { ascending: false })
+    .limit(ALERT_HISTORY_LIMIT);
+  for (const row of data || []) {
+    const boardId = row.data?.board_id;
+    if (boardId && !latest.has(boardId)) latest.set(boardId, row);
+  }
+  return { latest, complete: (data || []).length < ALERT_HISTORY_LIMIT, error };
+}
+
 async function runDeviceOfflineChecks(admin, getSettings, now, stats) {
   const { data: configs, error } = await admin
     .from('device_runtime_configs')
@@ -233,6 +253,15 @@ async function runDeviceOfflineChecks(admin, getSettings, now, stats) {
 
   if (error) {
     stats.errors.push(`device offline checks: ${error.message}`);
+    return;
+  }
+
+  const alertHistory = await loadLatestDeviceAlerts(
+    admin,
+    [...new Set((configs || []).map((config) => config.user_id).filter(Boolean))],
+  );
+  if (alertHistory.error) {
+    stats.errors.push(`device alert history: ${alertHistory.error.message}`);
     return;
   }
 
@@ -257,19 +286,23 @@ async function runDeviceOfflineChecks(admin, getSettings, now, stats) {
     const boardName = board?.name || board?.board_identifier || 'ESP32 board';
     // A timestamp can briefly advance during a failing connection. Track the
     // last alert state so one outage does not create a new alert on every gap.
-    const { data: recentAlerts, error: historyError } = await admin
-      .from('user_notifications')
-      .select('id, type, created_at')
-      .eq('user_id', config.user_id)
-      .in('type', ['device_offline', 'device_online'])
-      .contains('data', { board_id: config.board_id })
-      .order('created_at', { ascending: false })
-      .limit(1);
-    if (historyError) {
-      stats.errors.push(`device alert history ${config.board_id}: ${historyError.message}`);
-      continue;
+    let lastAlert = alertHistory.latest.get(config.board_id);
+    if (!lastAlert && !alertHistory.complete) {
+      // The shared query hit its row limit, so check this board on its own.
+      const { data: recentAlerts, error: historyError } = await admin
+        .from('user_notifications')
+        .select('id, type, created_at')
+        .eq('user_id', config.user_id)
+        .in('type', ['device_offline', 'device_online'])
+        .contains('data', { board_id: config.board_id })
+        .order('created_at', { ascending: false })
+        .limit(1);
+      if (historyError) {
+        stats.errors.push(`device alert history ${config.board_id}: ${historyError.message}`);
+        continue;
+      }
+      lastAlert = recentAlerts?.[0];
     }
-    const lastAlert = recentAlerts?.[0];
     if (!isDeviceOffline(lastSeenAt, now, DEVICE_OFFLINE_AFTER_MS)) {
       const seenAgeMs = now.getTime() - new Date(lastSeenAt).getTime();
       if (seenAgeMs < 0 || seenAgeMs > 60_000) continue;
@@ -347,10 +380,7 @@ async function runDeviceOfflineChecks(admin, getSettings, now, stats) {
 }
 
 export async function GET(request) {
-  if (
-    process.env.CRON_SECRET &&
-    request.headers.get('authorization') !== `Bearer ${process.env.CRON_SECRET}`
-  ) {
+  if (!isAuthorizedCron(request)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
@@ -396,22 +426,21 @@ export async function GET(request) {
     settingsByUser.get(userId) ||
     normalizeNotificationSettings(DEFAULT_NOTIFICATION_SETTINGS);
 
-  const { data: devices, error: devicesError } = await admin
-    .from('devices')
-    .select('id, user_id, board_id, name, is_on, last_changed')
-    .is('deleted_at', null);
-
-  if (devicesError) {
-    stats.errors.push(`devices: ${devicesError.message}`);
-  }
-
-  const { data: boards, error: boardsError } = await admin.from('boards')
-    .select('id,user_id,last_seen,deleted_at').is('deleted_at', null);
-  if (boardsError) stats.errors.push(`boards: ${boardsError.message}`);
-
   await notifyFiredAlarms(admin, getSettings, now, stats);
   await runSchedules(admin, getSettings, now, stats);
-  if (!boardsError) await runDailyChecks(admin, getSettings, devices || [], boards || [], now, stats);
+
+  // Energy and idle-device checks look at a whole day, so they do not need the
+  // device and board tables every minute.
+  if (Math.floor(now.getTime() / 60000) % ENERGY_INTERVAL_MINUTES === 0) {
+    const [{ data: devices, error: devicesError }, { data: boards, error: boardsError }] = await Promise.all([
+      admin.from('devices').select('id, user_id, board_id, name, is_on, last_changed').is('deleted_at', null),
+      admin.from('boards').select('id,user_id,last_seen,deleted_at').is('deleted_at', null),
+    ]);
+    if (devicesError) stats.errors.push(`devices: ${devicesError.message}`);
+    if (boardsError) stats.errors.push(`boards: ${boardsError.message}`);
+    if (!boardsError) await runDailyChecks(admin, getSettings, devices || [], boards || [], now, stats);
+  }
+
   await runDeviceOfflineChecks(admin, getSettings, now, stats);
 
   return NextResponse.json({

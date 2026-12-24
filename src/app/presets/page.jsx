@@ -1,7 +1,9 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { supabase } from "@/lib/supabase";
+import { subscribeLive } from "@/lib/liveSync";
+import { flushActivity, recordActivity } from "@/lib/activityLogger";
 import Toast from "@/components/Toast";
 import ConfirmModal from "@/components/ConfirmModal";
 import {
@@ -59,11 +61,8 @@ export default function PresetsPage() {
   }, []);
 
   // ── Fetch ─────────────────────────────────────────────────────────────────
-  useEffect(() => {
+  const fetchData = useCallback(async () => {
     if (!user) return;
-    let active = true;
-    const fetchData = async () => {
-      const startTime = Date.now();
       const [presetsRes, devicesRes] = await Promise.all([
         supabase
           .from("presets")
@@ -76,7 +75,6 @@ export default function PresetsPage() {
           .eq("user_id", user.id)
           .order("relay_index"),
       ]);
-      if (!active) return;
       if (presetsRes.data) {
         setPresets(
           presetsRes.data.map((p) => {
@@ -93,24 +91,15 @@ export default function PresetsPage() {
         );
       }
       if (devicesRes.data) setDevices(devicesRes.data);
-      const elapsed = Date.now() - startTime;
-      setTimeout(
-        () => {
-          if (active) setLoading(false);
-        },
-        Math.max(0, 500 - elapsed),
-      );
-    };
-    fetchData();
-    return () => {
-      active = false;
-    };
+      setLoading(false);
   }, [user]);
+
+  useEffect(() => { void fetchData(); }, [fetchData]);
 
   // ── Realtime subscriptions ────────────────────────────────────────────────
   useEffect(() => {
     if (!user) return;
-    const presetsChannel = supabase
+    const channel = supabase
       .channel("presets-realtime")
       .on(
         "postgres_changes",
@@ -145,10 +134,6 @@ export default function PresetsPage() {
           }
         },
       )
-      .subscribe();
-
-    const devicesChannel = supabase
-      .channel("presets-devices-realtime")
       .on(
         "postgres_changes",
         {
@@ -173,14 +158,12 @@ export default function PresetsPage() {
             if (data) setDevices(data);
           }
         },
-      )
-      .subscribe();
-
-    return () => {
-      supabase.removeChannel(presetsChannel);
-      supabase.removeChannel(devicesChannel);
-    };
-  }, [user]);
+      );
+    return subscribeLive(supabase, channel, () => {
+      void flushActivity(supabase, user.id);
+      return fetchData();
+    });
+  }, [user, fetchData]);
 
   // ── Helpers ───────────────────────────────────────────────────────────────
   /** Build a fresh presetActions map from device list, optionally pre-filled from existing preset */
@@ -330,6 +313,33 @@ export default function PresetsPage() {
     });
   };
 
+  // One request for the devices to turn on and one for those to turn off.
+  const switchDevices = async (targets, source) => {
+    const previous = new Map(targets.map(({ device }) => [device.id, device.is_on]));
+    const wanted = new Map(targets.map(({ device, on }) => [device.id, Boolean(on)]));
+    const show = (states) => setDevices((prev) =>
+      prev.map((device) => (states.has(device.id) ? { ...device, is_on: states.get(device.id) } : device)));
+    show(wanted);
+    const results = await Promise.all([true, false].map(async (on) => {
+      const group = targets.filter((target) => Boolean(target.on) === on).map(({ device }) => device);
+      if (!group.length) return true;
+      const ids = group.map((device) => device.id);
+      const { error } = await supabase.from("devices")
+        .update({ is_on: on, last_changed: new Date().toISOString() })
+        .eq("user_id", user.id).in("id", ids);
+      if (error) {
+        show(new Map(ids.map((id) => [id, previous.get(id)])));
+        return false;
+      }
+      void recordActivity(supabase, group.map((device) => ({
+        user_id: user.id, device_id: device.id, device_name: device.name,
+        action: on ? "turned ON" : "turned OFF", triggered_by: source,
+      })));
+      return true;
+    }));
+    return results.every(Boolean);
+  };
+
   const applyPreset = async (preset, deactivate = false) => {
     let actions = preset.actions;
     if (typeof actions === "string") {
@@ -339,22 +349,20 @@ export default function PresetsPage() {
         actions = [];
       }
     }
-    actions = actions || [];
-    for (const action of actions) {
-      const nextState = deactivate ? !action.is_on : action.is_on;
-      await supabase
-        .from("devices")
-        .update({ is_on: nextState, last_changed: new Date().toISOString() })
-        .eq("id", action.device_id);
+    const targets = (actions || [])
+      .map((action) => ({
+        device: devices.find((device) => device.id === action.device_id),
+        on: deactivate ? !action.is_on : action.is_on,
+      }))
+      .filter(({ device }) => device);
+    if (!targets.length) {
+      setToast(`Preset ${preset.name} has no available devices.`);
+      return;
     }
-    setDevices((prev) =>
-      prev.map((device) => {
-        const action = actions.find((a) => a.device_id === device.id);
-        if (!action) return device;
-        return { ...device, is_on: deactivate ? !action.is_on : action.is_on };
-      }),
-    );
-    setToast(`${deactivate ? "Deactivated" : "Activated"}: ${preset.name}`);
+    const saved = await switchDevices(targets, `Preset: ${preset.name}`);
+    setToast(saved
+      ? `${deactivate ? "Deactivated" : "Activated"}: ${preset.name}`
+      : `Could not apply ${preset.name}. Check your connection and retry.`);
   };
 
   const deletePreset = async () => {
@@ -381,27 +389,8 @@ export default function PresetsPage() {
       setToast("All devices are already ON");
       return;
     }
-    setDevices((prev) => prev.map((d) => ({ ...d, is_on: true })));
-    await Promise.all(
-      devicesToTurnOn.map(async (device) => {
-        await supabase
-          .from("devices")
-          .update({ is_on: true, last_changed: new Date().toISOString() })
-          .eq("id", device.id);
-        try {
-          await supabase.from("activity_logs").insert({
-            user_id: user.id,
-            device_id: device.id,
-            device_name: device.name,
-            action: "turned ON",
-            triggered_by: "Preset: All ON",
-          });
-        } catch (e) {
-          console.warn(e);
-        }
-      }),
-    );
-    setToast("All devices turned ON");
+    const saved = await switchDevices(devicesToTurnOn.map((device) => ({ device, on: true })), "Preset: All ON");
+    setToast(saved ? "All devices turned ON" : "Could not reach every device. Check your connection and retry.");
   };
 
   const allOff = async () => {
@@ -414,27 +403,8 @@ export default function PresetsPage() {
       setToast("All devices are already OFF");
       return;
     }
-    setDevices((prev) => prev.map((d) => ({ ...d, is_on: false })));
-    await Promise.all(
-      devicesToTurnOff.map(async (device) => {
-        await supabase
-          .from("devices")
-          .update({ is_on: false, last_changed: new Date().toISOString() })
-          .eq("id", device.id);
-        try {
-          await supabase.from("activity_logs").insert({
-            user_id: user.id,
-            device_id: device.id,
-            device_name: device.name,
-            action: "turned OFF",
-            triggered_by: "Preset: All OFF",
-          });
-        } catch (e) {
-          console.warn(e);
-        }
-      }),
-    );
-    setToast("All devices turned OFF");
+    const saved = await switchDevices(devicesToTurnOff.map((device) => ({ device, on: false })), "Preset: All OFF");
+    setToast(saved ? "All devices turned OFF" : "Could not reach every device. Check your connection and retry.");
   };
 
   const allDevicesOn = devices.length > 0 && devices.every((d) => d.is_on);

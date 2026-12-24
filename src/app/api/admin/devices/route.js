@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { requireAdmin } from '@/lib/adminServer';
+import { getUserEmailMap, requireAdmin } from '@/lib/adminServer';
 
 export const dynamic = 'force-dynamic';
 
@@ -32,9 +32,9 @@ export async function GET(request) {
       headers: { 'Cache-Control': 'no-store' },
     });
   }
-  const { data: usersData, error: usersError } = await auth.admin.auth.admin.listUsers({ perPage: 1000 });
-  if (usersError) return NextResponse.json({ error: 'Could not resolve device owners' }, { status: 503 });
-  const emailById = new Map((usersData?.users || []).map((user) => [user.id, user.email || 'Unknown user']));
+  let emailById;
+  try { emailById = await getUserEmailMap(auth.admin); }
+  catch { return NextResponse.json({ error: 'Could not resolve device owners' }, { status: 503 }); }
 
   const result = (boards || []).map((board) => {
     const config = Array.isArray(board.device_runtime_configs)

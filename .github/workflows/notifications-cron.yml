@@ -41,11 +41,18 @@ jobs:
             auth=(-H "Authorization: Bearer ${CRON_SECRET}")
           fi
 
+          # Reminders wait 24 hours, so an hourly check is enough.
+          if [ "$((10#$(date -u +%M)))" -lt 5 ]; then
+            curl -fsS --max-time 60 "${auth[@]}" \
+              "${APP_URL%/}/api/cron/approval-reminders" || echo "approval reminder ping failed"
+            # Emails finished 14-day activity reports, then deletes those logs.
+            curl -fsS --max-time 90 "${auth[@]}" \
+              "${APP_URL%/}/api/cron/activity-log-reports" || echo "activity report ping failed"
+          fi
+
           for attempt in 0 1 2 3 4; do
             curl -fsS --max-time 60 "${auth[@]}" \
               "${APP_URL%/}/api/cron/notifications" || echo "notifications ping ${attempt} failed"
-            curl -fsS --max-time 60 "${auth[@]}" \
-              "${APP_URL%/}/api/cron/approval-reminders" || echo "approval reminder ping ${attempt} failed"
             if [ "${attempt}" -lt 4 ]; then
               sleep 60
             fi

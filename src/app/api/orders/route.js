@@ -28,7 +28,20 @@ export async function POST(request) {
   if (!token || !admin) return NextResponse.json({ error: 'Order service is not configured' }, { status: 503 });
   const { data: { user }, error: userError } = await admin.auth.getUser(token);
   if (userError || !user) return NextResponse.json({ error: 'Please sign in before booking' }, { status: 401 });
-  const body = await request.json();
+  const raw = await request.text();
+  if (raw.length > 16_384) return NextResponse.json({ error: 'The request is too large' }, { status: 413 });
+  let body;
+  try { body = JSON.parse(raw); } catch { return NextResponse.json({ error: 'Invalid request' }, { status: 400 }); }
+  const fits = (value, max) => typeof value === 'string' && value.trim().length > 0 && value.length <= max;
+  if (!body || typeof body !== 'object' || !fits(body.full_name, 120) || !fits(body.phone, 40) || !fits(body.email, 254) ||
+      !/^[^\s@,;<>]+@[^\s@,;<>]+$/.test(body.email.trim()) || !Object.hasOwn(CATEGORY_LABELS, body.category)) {
+    return NextResponse.json({ error: 'A valid name, email, phone, and category are required' }, { status: 400 });
+  }
+  body.email = body.email.trim();
+  const { data: recent, error: recentError } = await admin.from('order_trackings').select('id').eq('user_id', user.id)
+    .gte('created_at', new Date(Date.now() - 60 * 60 * 1000).toISOString()).limit(5);
+  if (recentError) return NextResponse.json({ error: 'Order service is temporarily unavailable' }, { status: 503 });
+  if (recent?.length >= 5) return NextResponse.json({ error: 'You have sent several requests recently. Please try again later.' }, { status: 429 });
   if (!body.full_name || !body.phone || !body.category || !body.email) return NextResponse.json({ error: 'Name, email, phone, and category are required' }, { status: 400 });
   const { data: approvals } = await admin.from('account_approval_requests').select('account_status, admin_one_approved_at, admin_two_approved_at').eq('user_id', user.id).limit(1);
   const approval = approvals?.[0];

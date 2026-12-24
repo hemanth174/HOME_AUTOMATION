@@ -15,10 +15,11 @@
  * database triggers are installed and the service account can call HomeGraph.
  */
 
+import { secretKey } from "../_shared/supabase-keys.mjs";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
-const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+const SUPABASE_SERVICE_ROLE_KEY = secretKey((name: string) => Deno.env.get(name));
 const GOOGLE_HOMEGRAPH_WEBHOOK_SECRET = Deno.env.get("GOOGLE_HOMEGRAPH_WEBHOOK_SECRET") ?? "";
 const GOOGLE_HOMEGRAPH_SERVICE_ACCOUNT_JSON = Deno.env.get("GOOGLE_HOMEGRAPH_SERVICE_ACCOUNT_JSON") ?? "";
 const GOOGLE_HOMEGRAPH_SCOPE = "https://www.googleapis.com/auth/homegraph";

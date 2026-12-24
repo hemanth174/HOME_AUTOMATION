@@ -16,11 +16,12 @@
  * Verify the trigger and user-scoped devices/boards RLS policies are installed.
  */
 
+import { publishableKey, secretKey } from "../_shared/supabase-keys.mjs";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
-const SUPABASE_ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
-const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+const SUPABASE_ANON_KEY = publishableKey((name: string) => Deno.env.get(name));
+const SUPABASE_SERVICE_ROLE_KEY = secretKey((name: string) => Deno.env.get(name));
 
 const INTENTS = {
   sync: "action.devices.SYNC",

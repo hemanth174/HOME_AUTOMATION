@@ -226,8 +226,6 @@ export default function LoginPage() {
 
   // Security questions lock & recovery override states
   const [failedAttempts, setFailedAttempts] = useState(0);
-  const [recoveryCode, setRecoveryCode] = useState("");
-  const [recoveryInput, setRecoveryInput] = useState("");
   const handleLogin = async (e) => {
     e.preventDefault();
     if (!termsAccepted || loading || oauthProvider) return;
@@ -282,25 +280,12 @@ export default function LoginPage() {
         });
       }
 
-      // Send welcome email via Nodemailer API
+      // The server looks up the address and sends a fixed welcome message once.
       try {
-        await fetch("/api/send-email", {
+        await fetch("/api/account/welcome", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            email: email,
-            subject: "Welcome to Smart Home!",
-            text: `Welcome to Smart Home Automation Panel! Your account has been registered successfully.\n\nSecure your home control panel from anywhere, set presets, schedule alarms, and track live physical status.`,
-            html: `
-              <div style="font-family: sans-serif; padding: 20px; color: #111;">
-                <h2 style="color: #c9a84c;">Welcome to Smart Home!</h2>
-                <p>Your account has been registered successfully.</p>
-                <p>Control devices, configure automation schedules, track analytics, and secure your home dashboard seamlessly.</p>
-                <hr style="border: 0; border-top: 1px solid #eee;" />
-                <p style="font-size: 11px; color: #666;">This is an automated notification from your Smart Home panel.</p>
-              </div>
-            `,
-          }),
+          body: JSON.stringify({ userId: data.user?.id }),
         });
       } catch (e) {
         console.warn("Welcome email failed:", e);
@@ -403,38 +388,19 @@ export default function LoginPage() {
         setFailedAttempts(newAttempts);
 
         if (newAttempts >= 3) {
-          const code = Math.floor(100000 + Math.random() * 900000).toString();
-          setRecoveryCode(code);
-
-          try {
-            await fetch("/api/send-email", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                email: forgotEmail,
-                subject: "Smart Home Security - Account Recovery Code",
-                text: `Your security recovery verification code is: ${code}\n\nUse this code to bypass security questions and reset your password.`,
-                html: `
-                  <div style="font-family: sans-serif; padding: 20px; color: #111; max-width: 500px; border: 1px solid #eee; border-radius: 12px;">
-                    <h2 style="color: #c9a84c; margin-top: 0;">Account Recovery Verification</h2>
-                    <p>Your security questions have been locked after 3 failed attempts.</p>
-                    <p>Use the following 6-digit verification code to bypass security questions and reset your password:</p>
-                    <div style="background: #f7f7f7; padding: 16px; text-align: center; font-size: 24px; font-weight: bold; letter-spacing: 4px; border-radius: 8px; color: #c9a84c; margin: 20px 0; border: 1px dashed #c9a84c;">
-                      ${code}
-                    </div>
-                    <p style="font-size: 12px; color: #666;">This code is valid for this session only. If you did not initiate this request, please contact security.</p>
-                    <hr style="border: 0; border-top: 1px solid #eee;" />
-                    <p style="font-size: 11px; color: #666;">This is an automated notification from your Smart Home panel.</p>
-                  </div>
-                `,
-              }),
+          // The reset link goes to the account's own inbox, so it proves
+          // ownership. A code checked in this browser would add nothing.
+          const { error: resetError } =
+            await supabase.auth.resetPasswordForEmail(forgotEmail, {
+              redirectTo: getWebRedirectUrl(),
             });
-            throw new Error(
-              "Security questions locked. A recovery code has been sent to your email.",
-            );
-          } catch (mailErr) {
-            throw new Error(`Security questions locked. ${mailErr.message}`);
-          }
+          if (resetError) throw resetError;
+          setSuccess(
+            "Security questions locked. A password reset link has been sent to your email instead.",
+          );
+          setView("login");
+          resetForgotState();
+          return;
         } else {
           throw new Error(
             `Security answers are incorrect. ${3 - newAttempts} attempt(s) remaining.`,
@@ -457,41 +423,10 @@ export default function LoginPage() {
     }
   };
 
-  const handleVerifyRecoveryOTP = async (e) => {
-    e.preventDefault();
-    setError("");
-    if (recoveryInput.length !== 6) {
-      setError("Please enter a valid 6-digit recovery code");
-      return;
-    }
-    if (recoveryInput !== recoveryCode) {
-      setError("Incorrect recovery code. Please try again.");
-      return;
-    }
-    setLoading(true);
-    try {
-      const { error } = await supabase.auth.resetPasswordForEmail(forgotEmail, {
-        redirectTo: getWebRedirectUrl(),
-      });
-      if (error) throw error;
-      setSuccess(
-        "Recovery code verified! A password reset link has been sent to your email.",
-      );
-      setView("login");
-      resetForgotState();
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setLoading(false);
-    }
-  };
-
   const resetForgotState = () => {
     setForgotEmail("");
     setForgotA1("");
     setForgotA2("");
-    setRecoveryInput("");
-    setRecoveryCode("");
     setFailedAttempts(0);
   };
 
@@ -723,10 +658,7 @@ export default function LoginPage() {
                 setForgotA1={setForgotA1}
                 forgotA2={forgotA2}
                 setForgotA2={setForgotA2}
-                recoveryInput={recoveryInput}
-                setRecoveryInput={setRecoveryInput}
                 loading={loading}
-                handleVerifyRecoveryOTP={handleVerifyRecoveryOTP}
                 handleForgotVerify={handleForgotVerify}
                 switchView={switchView}
               />

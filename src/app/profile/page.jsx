@@ -22,7 +22,7 @@ export default function ProfilePage() {
 
   // MFA states
   const [showMfaModal, setShowMfaModal] = useState(false);
-  const [mfaCode, setMfaCode] = useState('');
+  const [mfaChallenge, setMfaChallenge] = useState('');
   const [mfaInput, setMfaInput] = useState('');
   const [mfaError, setMfaError] = useState('');
   const [mfaLoading, setMfaLoading] = useState(false);
@@ -76,41 +76,18 @@ export default function ProfilePage() {
     )
   );
 
-  const sendOtpEmail = async (emailAddress, code, isVerification) => {
-    const subject = isVerification 
-      ? 'Smart Home Security - Email Verification Code'
-      : 'Smart Home Security - Profile Update Verification Code';
-    const text = isVerification
-      ? `Your email verification code is: ${code}\n\nUse this code to verify your email address.`
-      : `Your security verification code is: ${code}\n\nUse this code to authorize updates to your profile name, email, or password.`;
-    const title = isVerification ? 'Email Verification' : 'Profile Security Verification';
-    const desc = isVerification 
-      ? 'Please enter the following 6-digit verification code to confirm and verify your email address:'
-      : 'We received a request to update your security profile details (Name/Email/Password). Please enter the following 6-digit verification code to confirm and authorize these modifications:';
+  const codePurpose = (isVerification) => (isVerification ? 'verify_email' : 'update_profile');
 
-    const response = await fetch('/api/send-email', {
+  const requestEmailCode = async (payload) => {
+    const { data: { session } } = await supabase.auth.getSession();
+    const response = await fetch('/api/account/email-code', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        email: emailAddress,
-        subject,
-        text,
-        html: `
-          <div style="font-family: sans-serif; padding: 20px; color: #111; max-width: 500px; border: 1px solid #eee; border-radius: 12px;">
-            <h2 style="color: #c9a84c; margin-top: 0;">${title}</h2>
-            <p>${desc}</p>
-            <div style="background: #f7f7f7; padding: 16px; text-align: center; font-size: 24px; font-weight: bold; letter-spacing: 4px; border-radius: 8px; color: #c9a84c; margin: 20px 0; border: 1px dashed #c9a84c;">
-              ${code}
-            </div>
-            <p style="font-size: 12px; color: #666;">This code is valid for this session only. If you did not initiate this request, please secure your account immediately.</p>
-            <hr style="border: 0; border-top: 1px solid #eee;" />
-            <p style="font-size: 11px; color: #666;">This is an automated security alert from your Smart Home panel.</p>
-          </div>
-        `
-      })
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session?.access_token || ''}` },
+      body: JSON.stringify(payload),
     });
-    const resData = await response.json();
-    if (!response.ok) throw new Error(resData.error || 'Failed to deliver verification code');
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(result.error || 'Verification is unavailable. Please try again.');
+    return result;
   };
 
   const handleTriggerEmailVerification = async () => {
@@ -121,11 +98,10 @@ export default function ProfilePage() {
     setMfaError('');
     setMfaInput('');
 
-    const generatedCode = Math.floor(100000 + Math.random() * 900000).toString();
-    setMfaCode(generatedCode);
+    setMfaChallenge('');
 
     try {
-      await sendOtpEmail(user.email, generatedCode, true);
+      setMfaChallenge((await requestEmailCode({ purpose: codePurpose(true) })).challenge);
     } catch (err) {
       setMfaError(err.message);
     } finally {
@@ -170,11 +146,10 @@ export default function ProfilePage() {
     setMfaError('');
     setMfaInput('');
 
-    const generatedCode = Math.floor(100000 + Math.random() * 900000).toString();
-    setMfaCode(generatedCode);
+    setMfaChallenge('');
 
     try {
-      await sendOtpEmail(user.email, generatedCode, false);
+      setMfaChallenge((await requestEmailCode({ purpose: codePurpose(false) })).challenge);
     } catch (err) {
       setMfaError(err.message);
     } finally {
@@ -188,14 +163,19 @@ export default function ProfilePage() {
       setMfaError('Please enter a 6-digit verification code');
       return;
     }
-    if (mfaInput !== mfaCode) {
-      setMfaError('Incorrect verification code. Please try again.');
+    if (!mfaChallenge) {
+      setMfaError('Request a new code before continuing.');
       return;
     }
 
     setMfaLoading(true);
     setUpdating(true);
     try {
+      await requestEmailCode({
+        purpose: codePurpose(verifyingCurrentEmail),
+        challenge: mfaChallenge,
+        code: mfaInput,
+      });
       if (verifyingCurrentEmail) {
         const { data, error } = await supabase.auth.updateUser({
           data: { ...user.user_metadata, email_verified: true }

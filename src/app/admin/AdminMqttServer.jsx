@@ -72,8 +72,11 @@ export default function AdminMqttServer({ accessToken = "", adminEmail = "" }) {
   useEffect(() => {
     void loadState();
     void loadSchedules();
-    const stateTimer = window.setInterval(() => void loadState(true), 5000);
-    const scheduleTimer = window.setInterval(() => void loadSchedules(true), 30000);
+    const whenVisible = (load) => () => {
+      if (document.visibilityState === "visible") void load(true);
+    };
+    const stateTimer = window.setInterval(whenVisible(loadState), 10_000);
+    const scheduleTimer = window.setInterval(whenVisible(loadSchedules), 60_000);
     return () => { window.clearInterval(stateTimer); window.clearInterval(scheduleTimer); };
   }, [loadState, loadSchedules]);
 

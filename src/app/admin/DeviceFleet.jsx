@@ -212,7 +212,7 @@ export default function DeviceFleet() {
     loadDevices();
     const interval = setInterval(() => {
       if (document.visibilityState === "visible") loadDevices(true);
-    }, 10000);
+    }, 20_000);
     return () => clearInterval(interval);
   }, [accessToken, loadDevices]);
 

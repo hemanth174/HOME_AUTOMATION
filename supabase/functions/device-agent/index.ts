@@ -1,6 +1,7 @@
 import { encryptDeviceConfigEnvelope } from "../_shared/device-config-crypto.mjs";
+import { keyHeaders, secretKey } from "../_shared/supabase-keys.mjs";
 const SUPABASE_URL = (Deno.env.get("SUPABASE_URL") || "").replace(/\/$/, "");
-const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
+const SERVICE_ROLE_KEY = secretKey((name: string) => Deno.env.get(name));
 const PROVISIONING_ENCRYPTION_KEY = Deno.env.get("PROVISIONING_ENCRYPTION_KEY") || "";
 const WIFI_SSID_RE = /^[\x20-\x7e]{1,32}$/;
 const WIFI_PASSWORD_RE = /^[\x20-\x7e]{8,63}$/;
@@ -14,8 +15,7 @@ function json(value: unknown, status = 200) {
 
 function headers() {
   return {
-    apikey: SERVICE_ROLE_KEY,
-    Authorization: `Bearer ${SERVICE_ROLE_KEY}`,
+    ...keyHeaders(SERVICE_ROLE_KEY),
     "content-type": "application/json",
   };
 }
@@ -162,13 +162,19 @@ async function recordDeviceHeartbeat(
     patch.last_boot_at = now;
   }
 
+  // device_agent_snapshot has just stamped last_seen on both tables. Write again
+  // only when a detail changed or the stored uptime is about a minute old.
+  const uptimeAge = uptimeMs - Number(config.last_uptime_ms);
+  const unchanged = !patch.last_boot_id &&
+    (!ip || ip === String(config.last_ip || "")) &&
+    (!currentSsid || currentSsid === String(config.applied_wifi_ssid || "")) &&
+    (!currentSecurity || currentSecurity === String(config.applied_wifi_security || "")) &&
+    config.last_uptime_ms != null && uptimeAge >= 0 && uptimeAge < 55_000;
+  if (unchanged) return;
+
   await rest(
     `device_runtime_configs?board_id=eq.${encodeURIComponent(String(board.id))}&user_id=eq.${encodeURIComponent(String(board.user_id))}&revoked_at=is.null`,
     { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify(patch) },
-  );
-  await rest(
-    `boards?id=eq.${encodeURIComponent(String(board.id))}&user_id=eq.${encodeURIComponent(String(board.user_id))}`,
-    { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ last_seen: now }) },
   );
   Object.assign(config, patch);
 }
@@ -205,13 +211,17 @@ async function poll(request: Request, body: Record<string, unknown>) {
   // contract. Fetch the pending encrypted Wi-Fi value separately inside this
   // service-role function; it is only decrypted into the authenticated device
   // response when a valid configuration update is waiting.
-  const secretRows = await rest(
-    "device_runtime_configs?board_id=eq." + encodeURIComponent(boardId) +
-      "&user_id=eq." + encodeURIComponent(userId) +
-      "&revoked_at=is.null&select=encrypted_wifi_password",
-  );
-  const secretConfig = Array.isArray(secretRows) ? secretRows[0] : null;
-  if (secretConfig) config.encrypted_wifi_password = secretConfig.encrypted_wifi_password;
+  const updateWaiting = ["pending", "sending", "checking_wifi", "applying"]
+    .includes(String(config.config_update_status || ""));
+  if (updateWaiting) {
+    const secretRows = await rest(
+      "device_runtime_configs?board_id=eq." + encodeURIComponent(boardId) +
+        "&user_id=eq." + encodeURIComponent(userId) +
+        "&revoked_at=is.null&select=encrypted_wifi_password",
+    );
+    const secretConfig = Array.isArray(secretRows) ? secretRows[0] : null;
+    if (secretConfig) config.encrypted_wifi_password = secretConfig.encrypted_wifi_password;
+  }
 
   // On first authenticated check-in, record the network this board is already
   // connected to. Do this only when no admin-defined config exists; never let
@@ -710,6 +720,25 @@ async function handleDeviceDataAction(
   const userId = String(device.config.user_id || "");
   if (!boardId || !userId) return json({ error: "Device board is not registered" }, 409);
 
+  // A heartbeat needs no relay rows, so answer it before loading them.
+  if (action === "heartbeat") {
+    const now = new Date().toISOString();
+    await rest(
+      "device_runtime_configs?board_id=eq." + encodeURIComponent(boardId) +
+        "&user_id=eq." + encodeURIComponent(userId),
+      {
+        method: "PATCH",
+        headers: { Prefer: "return=minimal" },
+        body: JSON.stringify({ last_seen_at: now, last_direct_seen_at: now, updated_at: now }),
+      },
+    );
+    await rest(
+      "boards?id=eq." + encodeURIComponent(boardId) + "&user_id=eq." + encodeURIComponent(userId),
+      { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ last_seen: now }) },
+    );
+    return json({ ok: true });
+  }
+
   const deviceRows = await rest(
     "devices?board_id=eq." + encodeURIComponent(boardId) +
       "&user_id=eq." + encodeURIComponent(userId) + "&deleted_at=is.null" +
@@ -820,24 +849,6 @@ async function handleDeviceDataAction(
         triggered_by: triggeredBy,
       }),
     });
-    return json({ ok: true });
-  }
-
-  if (action === "heartbeat") {
-    const now = new Date().toISOString();
-    await rest(
-      "device_runtime_configs?board_id=eq." + encodeURIComponent(boardId) +
-        "&user_id=eq." + encodeURIComponent(userId),
-      {
-        method: "PATCH",
-        headers: { Prefer: "return=minimal" },
-        body: JSON.stringify({ last_seen_at: now, last_direct_seen_at: now, updated_at: now }),
-      },
-    );
-    await rest(
-      "boards?id=eq." + encodeURIComponent(boardId) + "&user_id=eq." + encodeURIComponent(userId),
-      { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ last_seen: now }) },
-    );
     return json({ ok: true });
   }
 

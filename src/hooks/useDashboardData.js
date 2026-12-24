@@ -5,11 +5,28 @@ import { supabase } from '@/lib/supabase';
 import { setLocalDeviceState, triggerLocalAll, fetchLocalDevices, fetchMeshNodes } from '@/lib/localApi';
 import { checkInternet } from '@/lib/netCheck';
 import useLocalConnection from './useLocalConnection';
+import { startPresenceRefresh } from '@/lib/presenceRefresh';
+import { mergeLiveDevice, subscribeLive, upsertById } from '@/lib/liveSync';
+import { flushActivity, recordActivity } from '@/lib/activityLogger';
 
 const LOCAL_STORAGE_BOARDS = 'home_auto_cached_boards';
 const LOCAL_STORAGE_DEVICES = 'home_auto_cached_devices';
 const LOCAL_STORAGE_PRESETS = 'home_auto_cached_presets';
+const LOCAL_STORAGE_OWNER = 'home_auto_cache_owner';
 const INTERNET_CHECK_INTERVAL = 30000;
+
+// Tries once more after a dropped connection. A second try is safe because it
+// writes the same state. It returns the saved rows, so "nothing saved" is noticed.
+async function saveDeviceState(buildQuery) {
+  let result;
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    if (attempt) await new Promise((resolve) => setTimeout(resolve, 400));
+    try { result = await buildQuery().select('id'); } catch (error) { result = { error }; }
+    if (!result.error || result.error.code) break;
+  }
+  if (result.error) throw result.error;
+  if (!result.data?.length) throw new Error('The device was not updated');
+}
 
 export default function useDashboardData() {
   const [user, setUser] = useState(null);
@@ -20,6 +37,9 @@ export default function useDashboardData() {
   const [loading, setLoading] = useState(true);
   const [isClientOnline, setIsClientOnline] = useState(typeof navigator !== 'undefined' ? navigator.onLine : true);
   const boardsRef = useRef([]);
+  const presenceRef = useRef(null);
+  const refreshLiveRef = useRef(null);
+  const hasCacheRef = useRef(false);
 
   const { isLocalConnected, leaderNode, localUrl, checkConnection } = useLocalConnection();
 
@@ -71,6 +91,7 @@ export default function useDashboardData() {
         });
       }
       if (cachedDevices) setDevices(JSON.parse(cachedDevices));
+      hasCacheRef.current = Boolean(cachedBoards && cachedDevices);
       if (cachedPresets) setPresets(JSON.parse(cachedPresets));
     } catch (e) {
       console.warn('Failed to load local cache', e);
@@ -120,8 +141,19 @@ export default function useDashboardData() {
       return;
     }
 
+    // Show the last known rooms straight away, but only to the account that saved them.
+    try {
+      const owner = localStorage.getItem(LOCAL_STORAGE_OWNER);
+      if (owner && owner !== user.id) {
+        [LOCAL_STORAGE_BOARDS, LOCAL_STORAGE_DEVICES, LOCAL_STORAGE_PRESETS].forEach((key) => localStorage.removeItem(key));
+        setBoards([]); setDevices([]); setPresets([]);
+      } else if (owner && hasCacheRef.current) {
+        setLoading(false);
+      }
+      localStorage.setItem(LOCAL_STORAGE_OWNER, user.id);
+    } catch {}
+
     const fetchData = async () => {
-      const startTime = Date.now();
       try {
         const [boardsRes, devicesRes, presetsRes] = await Promise.all([
           supabase.from('boards').select('id, name, board_identifier, last_seen').eq('user_id', user.id).order('created_at'),
@@ -164,11 +196,7 @@ export default function useDashboardData() {
         console.warn('Error fetching cloud data, relying on local state:', err);
       } finally {
         clearTimeout(maxLoadingTimer);
-        const elapsed = Date.now() - startTime;
-        const remaining = Math.max(0, 300 - elapsed);
-        setTimeout(() => {
-          if (active) setLoading(false);
-        }, remaining);
+        if (active) setLoading(false);
       }
     };
 
@@ -180,9 +208,8 @@ export default function useDashboardData() {
     };
   }, [user]);
 
-  // A disconnected board stops writing presence updates, so Realtime alone
-  // cannot trigger the transition from online to offline. Refresh the board
-  // timestamps on a timer and immediately when the tab becomes visible.
+  // Realtime delivers changes. See presenceRefresh.js for how offline boards are
+  // noticed without polling the database every few seconds.
   useEffect(() => {
     if (!user?.id) return undefined;
     let active = true;
@@ -202,6 +229,12 @@ export default function useDashboardData() {
             .order('relay_index'),
         ]);
         if (!active) return;
+        if (boardsResult.data) {
+          // The navbar shows the same rows, so share them instead of refetching.
+          window.dispatchEvent(new CustomEvent('vikatech-boards-refreshed', {
+            detail: { userId: user.id, boards: boardsResult.data },
+          }));
+        }
         setBoards((current) => {
           if (!boardsResult.data) return [...current];
           const localOnly = current.filter((board) => board._localOnly &&
@@ -220,7 +253,7 @@ export default function useDashboardData() {
               if (previous?._lastSource === 'cloud' &&
                   Date.now() - (previous._optimisticAt || 0) < 5000) {
                 return { ...device, is_on: previous.is_on, _lastSource: 'cloud',
-                  _optimisticAt: previous._optimisticAt };
+                  _optimisticAt: previous._optimisticAt, _sentAt: previous._sentAt };
               }
               return device;
             });
@@ -237,22 +270,23 @@ export default function useDashboardData() {
         inFlight = false;
       }
     };
-    const timer = setInterval(refreshBoardPresence, 10_000);
-    const onVisible = () => {
-      if (document.visibilityState === 'visible') void refreshBoardPresence();
-    };
-    document.addEventListener('visibilitychange', onVisible);
+    const presence = startPresenceRefresh({
+      refresh: refreshBoardPresence,
+      onTick: () => setBoards((current) => [...current]),
+    });
+    presenceRef.current = presence;
+    refreshLiveRef.current = () => { presence.noteFetch(); return refreshBoardPresence(); };
     return () => {
       active = false;
-      clearInterval(timer);
-      document.removeEventListener('visibilitychange', onVisible);
+      presence.stop();
+      if (presenceRef.current === presence) presenceRef.current = null;
     };
   }, [user?.id, isLocalConnected]);
 
   // Realtime subscription
   useEffect(() => {
     if (!user) return;
-    let isFirstConnect = true;
+    let presetsLoaded = false;
 
     const channel = supabase
       .channel('dashboard-sync')
@@ -261,13 +295,13 @@ export default function useDashboardData() {
           setDevices(prev => {
             const updated = payload.new.deleted_at
               ? prev.filter(d => d.id !== payload.new.id)
-              : prev.map(d => d.id === payload.new.id ? payload.new : d);
+              : prev.map(d => d.id === payload.new.id ? mergeLiveDevice(d, payload.new) : d);
             try { localStorage.setItem(LOCAL_STORAGE_DEVICES, JSON.stringify(updated)); } catch {}
             return updated;
           });
         } else if (payload.eventType === 'INSERT') {
           setDevices(prev => {
-            const updated = [...prev, payload.new];
+            const updated = upsertById(prev, payload.new);
             try { localStorage.setItem(LOCAL_STORAGE_DEVICES, JSON.stringify(updated)); } catch {}
             return updated;
           });
@@ -287,45 +321,37 @@ export default function useDashboardData() {
         if (payload.eventType === 'UPDATE') setPresets(prev => newPreset.deleted_at
           ? prev.filter(p => p.id !== newPreset.id)
           : prev.map(p => p.id === newPreset.id ? newPreset : p));
-        else if (payload.eventType === 'INSERT') setPresets(prev => [...prev, newPreset]);
+        else if (payload.eventType === 'INSERT') setPresets(prev => upsertById(prev, newPreset));
         else if (payload.eventType === 'DELETE') setPresets(prev => prev.filter(p => p.id !== payload.old.id));
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'boards', filter: `user_id=eq.${user.id}` }, (payload) => {
+        presenceRef.current?.noteEvent();
         if (payload.eventType === 'UPDATE') setBoards(prev => payload.new.deleted_at
           ? prev.filter(b => b.id !== payload.new.id)
           : prev.map(b => b.id === payload.new.id ? payload.new : b));
-        else if (payload.eventType === 'INSERT') setBoards(prev => [...prev, payload.new]);
+        else if (payload.eventType === 'INSERT') setBoards(prev => upsertById(prev, payload.new));
         else if (payload.eventType === 'DELETE') setBoards(prev => prev.filter(b => b.id !== payload.old.id));
-      })
-      .subscribe(async (status) => {
-        if (status === 'SUBSCRIBED') {
-          if (isFirstConnect) {
-            isFirstConnect = false;
-          } else {
-            // Background silent refetch on reconnect
-            const [boardsRes, devicesRes, presetsRes] = await Promise.all([
-              supabase.from('boards').select('id, name, board_identifier, last_seen').eq('user_id', user.id).order('created_at'),
-              supabase.from('devices').select('id, name, is_on, feedback_on, last_changed, relay_index, board_id').eq('user_id', user.id).order('relay_index'),
-              supabase.from('presets').select('id, name, actions').eq('user_id', user.id).order('created_at'),
-            ]);
-            if (boardsRes.data) setBoards(boardsRes.data);
-            if (devicesRes.data) setDevices(devicesRes.data);
-            if (presetsRes.data) {
-              setPresets(presetsRes.data.map(p => {
-                let actions = p.actions;
-                if (typeof actions === 'string') {
-                  try { actions = JSON.parse(actions); } catch(e) { actions = []; }
-                }
-                return { ...p, actions };
-              }));
-            }
-          }
-        }
       });
 
-    return () => {
-      supabase.removeChannel(channel);
+    // Covers changes made while the page was connecting, asleep or offline.
+    const resync = async () => {
+      void flushActivity(supabase, user.id);
+      void refreshLiveRef.current?.();
+      // The page has only just loaded the presets when the channel first connects.
+      if (!presetsLoaded) { presetsLoaded = true; return; }
+      const { data } = await supabase.from('presets').select('id, name, actions')
+        .eq('user_id', user.id).order('created_at');
+      if (data) {
+        setPresets(data.map((preset) => {
+          let actions = preset.actions;
+          if (typeof actions === 'string') {
+            try { actions = JSON.parse(actions); } catch { actions = []; }
+          }
+          return { ...preset, actions };
+        }));
+      }
     };
+    return subscribeLive(supabase, channel, resync);
   }, [user]);
 
   // When the local leader is reachable, use its aggregated mesh snapshot for
@@ -431,11 +457,12 @@ export default function useDashboardData() {
   const controlDevice = useCallback(async (device, targetState, triggeredBy = 'Manual Web Dashboard') => {
     const newState = targetState !== undefined ? Boolean(targetState) : !device.is_on;
     const relayIndex = device.relay_index ?? 0;
+    const sentAt = new Date().toISOString();
 
     // 1. Optimistic UI update
     setDevices(prev => {
       const updated = prev.map(d => d.id === device.id ? { ...d, is_on: newState,
-        _lastSource: isLocalConnected ? 'local' : 'cloud', _optimisticAt: Date.now() } : d);
+        _lastSource: isLocalConnected ? 'local' : 'cloud', _optimisticAt: Date.now(), _sentAt: sentAt } : d);
       try { localStorage.setItem(LOCAL_STORAGE_DEVICES, JSON.stringify(updated)); } catch {}
       return updated;
     });
@@ -458,13 +485,13 @@ export default function useDashboardData() {
 
     // 3. Sync to Supabase if internet / session is available
     let cloudSynced = false;
-    if (user && isClientOnline) {
+    // isClientOnline is checked every 30 seconds, so ask again before giving up.
+    if (user && (isClientOnline || await checkInternet())) {
       try {
-        const { error } = await supabase
+        await saveDeviceState(() => supabase
           .from('devices')
-          .update({ is_on: newState, last_changed: new Date().toISOString() })
-          .eq('id', device.id);
-        if (error) throw error;
+          .update({ is_on: newState, last_changed: sentAt })
+          .eq('id', device.id));
         cloudSynced = true;
 
         const activityLog = {
@@ -474,12 +501,10 @@ export default function useDashboardData() {
           action: newState ? 'turned ON' : 'turned OFF',
           triggered_by: localDispatched ? `${triggeredBy} (via ESP32 Local Mesh)` : triggeredBy
         };
-        const { error: logError } = await supabase.from('activity_logs').insert(activityLog);
-        if (!logError && typeof window !== 'undefined') {
-          window.dispatchEvent(new CustomEvent('dashboard-activity-created', {
-            detail: { ...activityLog, created_at: new Date().toISOString() },
-          }));
-        }
+        // Saved in the background, so the switch responds without waiting for it.
+        const created = { ...activityLog, created_at: new Date().toISOString() };
+        void recordActivity(supabase, created);
+        window.dispatchEvent(new CustomEvent('dashboard-activity-created', { detail: created }));
       } catch (err) {
         console.warn('Supabase sync background error:', err);
       }
@@ -500,10 +525,11 @@ export default function useDashboardData() {
    */
   const controlAll = useCallback(async (action, triggeredBy = 'Global') => {
     const targetState = action === 'on';
+    const sentAt = new Date().toISOString();
 
     // 1. Optimistic UI update
     setDevices(prev => {
-      const updated = prev.map(d => ({ ...d, is_on: targetState, _lastSource: isLocalConnected ? 'local' : 'cloud' }));
+      const updated = prev.map(d => ({ ...d, is_on: targetState, _lastSource: isLocalConnected ? 'local' : 'cloud', _optimisticAt: Date.now(), _sentAt: sentAt }));
       try { localStorage.setItem(LOCAL_STORAGE_DEVICES, JSON.stringify(updated)); } catch {}
       return updated;
     });
@@ -522,13 +548,17 @@ export default function useDashboardData() {
 
     // 3. Cloud update
     let cloudSynced = false;
-    if (user && isClientOnline) {
+    // isClientOnline is checked every 30 seconds, so ask again before giving up.
+    if (user && (isClientOnline || await checkInternet())) {
       try {
-        const results = await Promise.all(devices.map(d =>
-          supabase.from('devices').update({ is_on: targetState, last_changed: new Date().toISOString() }).eq('id', d.id)
-        ));
-        const syncError = results.find(({ error }) => error)?.error;
-        if (syncError) throw syncError;
+        // One request for every device. The database still notifies each relay.
+        const cloudIds = devices.filter(d => !d._localOnly).map(d => d.id);
+        if (cloudIds.length) {
+          await saveDeviceState(() => supabase.from('devices')
+            .update({ is_on: targetState, last_changed: sentAt })
+            .eq('user_id', user.id)
+            .in('id', cloudIds));
+        }
         cloudSynced = true;
 
         const activityLog = {
@@ -538,12 +568,10 @@ export default function useDashboardData() {
           action: targetState ? 'turned ON' : 'turned OFF',
           triggered_by: localDispatched ? `${triggeredBy} All (via ESP32 Local Mesh)` : `${triggeredBy} All`
         };
-        const { error: logError } = await supabase.from('activity_logs').insert(activityLog);
-        if (!logError && typeof window !== 'undefined') {
-          window.dispatchEvent(new CustomEvent('dashboard-activity-created', {
-            detail: { ...activityLog, created_at: new Date().toISOString() },
-          }));
-        }
+        // Saved in the background, so the switch responds without waiting for it.
+        const created = { ...activityLog, created_at: new Date().toISOString() };
+        void recordActivity(supabase, created);
+        window.dispatchEvent(new CustomEvent('dashboard-activity-created', { detail: created }));
       } catch (err) {
         console.warn('Supabase global sync error:', err);
       }

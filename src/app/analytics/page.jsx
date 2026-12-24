@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import dynamic from 'next/dynamic';
 import { supabase } from '@/lib/supabase';
+import { subscribeLive, upsertById } from '@/lib/liveSync';
 import OnboardingGuide from '@/components/OnboardingGuide';
 import Link from 'next/link';
 import { Download, FileText, HelpCircle, LoaderCircle, TrendingUp, X, RotateCw, Settings } from 'lucide-react';
@@ -95,7 +96,12 @@ export default function AnalyticsPage() {
     try {
       // Rollup/pruning is a maintenance action, not a live polling query.
       // Run it on initial/manual refresh only, never on each silent background refresh.
-      if (!isSilent) {
+      // Once an hour per browser is enough for a daily summary.
+      const rollupKey = `vikatech_rollup_at_${user.id}`;
+      let lastRollupAt = 0;
+      try { lastRollupAt = Number(localStorage.getItem(rollupKey)) || 0; } catch {}
+      if (!isSilent && Date.now() - lastRollupAt > 60 * 60_000) {
+        try { localStorage.setItem(rollupKey, String(Date.now())); } catch {}
         const { error: rollupError } = await supabase.rpc('summarize_and_prune_old_logs');
         if (rollupError) console.warn('Analytics rollup skipped:', rollupError.message);
       }
@@ -209,13 +215,12 @@ export default function AnalyticsPage() {
     }
   }, [user, fetchData]);
 
-  // Background refresh every 2 minutes while visible. The dashboard already
-  // receives device Realtime updates; analytics is a history view, not a 30s poll.
+  // Realtime keeps this page current. This refresh is only a safety net.
   useEffect(() => {
     if (!user) return;
     const timer = setInterval(() => {
       if (document.visibilityState === 'visible') fetchData(true);
-    }, 120000);
+    }, 10 * 60_000);
     return () => clearInterval(timer);
   }, [user, fetchData]);
 
@@ -271,8 +276,8 @@ export default function AnalyticsPage() {
   useEffect(() => {
     if (!user) return;
 
-    const devicesChannel = supabase
-      .channel('analytics-devices-realtime')
+    const analyticsChannel = supabase
+      .channel('analytics-realtime')
       .on(
         'postgres_changes',
         {
@@ -294,10 +299,6 @@ export default function AnalyticsPage() {
           }
         }
       )
-      .subscribe();
-
-    const boardsChannel = supabase
-      .channel('analytics-boards-realtime')
       .on(
         'postgres_changes',
         {
@@ -319,10 +320,6 @@ export default function AnalyticsPage() {
           }
         }
       )
-      .subscribe();
-
-    const logsChannel = supabase
-      .channel('analytics-logs-realtime')
       .on(
         'postgres_changes',
         {
@@ -333,7 +330,7 @@ export default function AnalyticsPage() {
         },
         (payload) => {
           if (payload.eventType === 'INSERT') {
-            setLogs(prev => [...prev, payload.new]);
+            setLogs(prev => upsertById(prev, payload.new));
           } else if (payload.eventType === 'UPDATE') {
             setLogs(prev => prev.map(l => l.id === payload.new.id ? payload.new : l));
           } else if (payload.eventType === 'DELETE') {
@@ -341,10 +338,6 @@ export default function AnalyticsPage() {
           }
         }
       )
-      .subscribe();
-
-    const dailyAnalyticsChannel = supabase
-      .channel('analytics-daily-realtime')
       .on(
         'postgres_changes',
         {
@@ -365,16 +358,10 @@ export default function AnalyticsPage() {
             setDailyAnalytics(prev => prev.filter(d => d.date !== payload.old.date));
           }
         }
-      )
-      .subscribe();
+      );
 
-    return () => {
-      supabase.removeChannel(devicesChannel);
-      supabase.removeChannel(boardsChannel);
-      supabase.removeChannel(logsChannel);
-      supabase.removeChannel(dailyAnalyticsChannel);
-    };
-  }, [user]);
+    return subscribeLive(supabase, analyticsChannel, () => fetchData(true));
+  }, [user, fetchData]);
 
   // Helper to estimate device wattage based on name
   // (getDeviceWattage / getDeviceRunHoursToday are shared via ./helpers)

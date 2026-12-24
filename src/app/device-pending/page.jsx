@@ -55,7 +55,9 @@ export default function DevicePendingPage() {
 
   useEffect(() => {
     checkApproval();
-    const interval = window.setInterval(checkApproval, 5000);
+    const interval = window.setInterval(() => {
+      if (document.visibilityState === 'visible') void checkApproval();
+    }, 10_000);
     return () => window.clearInterval(interval);
   }, [checkApproval]);
 

@@ -9,5 +9,9 @@ if (supabaseUrl === 'https://placeholder.supabase.co') {
   );
 }
 
-export const supabase = createClient(supabaseUrl, supabaseAnonKey);
+// Browsers slow down timers in background tabs, which drops the live connection.
+// A worker keeps it alive.
+export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
+  realtime: { worker: typeof window !== 'undefined' && typeof window.Worker === 'function' },
+});
 
