@@ -174,3 +174,14 @@ test('retries once when Gemini is busy', async () => {
   assert.deepEqual(await askGemini({ text: 'hi', home: {}, apiKey: 'k', model: 'm', url: 'https://example.com', fetchImpl }), { type: 'answer', text: 'hi' });
   assert.equal(calls, 2);
 });
+
+test('off-topic, unlabelled, code and link answers get the fixed reply', async () => {
+  const admin = fakeAdmin();
+  const fixed = /^I can only help with your VikaTech home/;
+  assert.match(await ask(admin, 'capital of France?', { type: 'off_topic', text: 'Paris' }), fixed);
+  assert.match(await ask(admin, 'capital of France?', { type: 'answer', text: 'Paris' }), fixed);
+  assert.match(await ask(admin, 'code', { type: 'answer', topic: 'home', text: '```print(1)```' }), fixed);
+  assert.match(await ask(admin, 'link', { type: 'answer', topic: 'home', text: 'see https://example.com' }), fixed);
+  assert.equal(await ask(admin, 'what is on?', { type: 'answer', topic: 'home', text: 'The fan is on.' }), 'The fan is on.');
+  assert.equal(find(admin, 'a').is_on, false);
+});

@@ -16,6 +16,7 @@ Messages that are not an exact command go to Gemini, which returns a small JSON 
 - It can answer questions about devices, boards, schedules, alarms, presets and recent activity.
 - It can switch devices, set one-time alarms and create weekly schedules.
 - It cannot delete or edit anything, or report energy use.
+- Unrelated questions and attempts to change its rules get one fixed reply. Nothing is switched.
 - It keeps the last few messages for up to 10 minutes. This memory can be lost when the server restarts.
 - Device names, states, timers, presets and the last 40 activity entries are sent to the AI provider with each such message.
 

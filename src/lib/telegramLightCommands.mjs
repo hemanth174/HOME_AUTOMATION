@@ -1,5 +1,5 @@
 import { isBoardOnline } from './boardPresence.js';
-import { buildHome, checkPlan, dayNames, localParts, recallChat, rememberChat, safeTimeZone } from './telegramAssistant.mjs';
+import { buildHome, checkPlan, dayNames, localParts, OFF_TOPIC, recallChat, rememberChat, safeTimeZone } from './telegramAssistant.mjs';
 
 const HELP = [
   'Hi! I am your VikaTech assistant. Just talk to me normally, for example:',
@@ -229,6 +229,8 @@ export async function runTelegramLightCommand({
     return ASSISTANT_DOWN;
   }
   if (!plan) return 'Sorry, I did not understand that clearly, so I changed nothing. Could you say it another way?';
+  // Not remembered, so a trick cannot be built up over several messages.
+  if (plan.type === 'off_topic') return OFF_TOPIC;
   if (plan.type === 'answer') return finish(plan.text);
   if (plan.type === 'switch') return finish(await act(plan.switches));
   return finish(await saveTimer({ admin, userId, plan, timeZone, schedules: details.schedules, alarms: details.alarms }));
