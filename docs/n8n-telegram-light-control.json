@@ -1,0 +1,99 @@
+{
+  "name": "VikaTech Telegram Light Control",
+  "nodes": [
+    {
+      "parameters": {
+        "updates": ["message"],
+        "additionalFields": { "chatIds": "REPLACE_WITH_YOUR_CHAT_ID" }
+      },
+      "id": "f8dbe9a3-ec32-4f2c-84c9-935e41661b04",
+      "name": "Telegram Trigger",
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.2,
+      "position": [240, 300],
+      "webhookId": "3ae441da-4cb5-49ac-ab5b-4fffa749324c"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://home-automation-mauve-one.vercel.app/api/telegram/webhook?reply=n8n",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": { "timeout": 25000 }
+      },
+      "id": "d12c28ba-43a2-40c1-aa10-98875eb8f765",
+      "name": "Send Command to VikaTech",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [480, 300],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "loose", "version": 2 },
+          "conditions": [
+            {
+              "id": "5d0a3c0e-55e5-4d7f-9a53-0f1c0f0a7b11",
+              "leftValue": "={{ $json.reply }}",
+              "rightValue": "",
+              "operator": { "type": "string", "operation": "notEmpty", "singleValue": true }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "0b8a7a52-6f0b-4a57-8b0e-3b3f5f6b9c21",
+      "name": "Has Reply",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.2,
+      "position": [720, 220]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Telegram Trigger').item.json.message.chat.id }}",
+        "text": "={{ $json.reply.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') }}",
+        "additionalFields": { "appendAttribution": false, "parse_mode": "HTML" }
+      },
+      "id": "7c1b1d0c-9a0e-4a52-9a55-2f3f7c0a4d32",
+      "name": "Send Reply",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [960, 220],
+      "webhookId": "a1b8a3c4-1c55-4a39-8b9b-6c0b1c1f2d43"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Telegram Trigger').item.json.message.chat.id }}",
+        "text": "VikaTech did not answer properly, so I cannot confirm that command. Send /devices to check, then try again.",
+        "additionalFields": { "appendAttribution": false }
+      },
+      "id": "2e9f4c6b-3d7a-4b1f-8c2e-6a5d4e3f2b54",
+      "name": "Send Error",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [720, 420],
+      "webhookId": "b2c9b4d5-2d66-4b4a-9cac-7d1c2d2a3e54"
+    }
+  ],
+  "connections": {
+    "Telegram Trigger": {
+      "main": [[{ "node": "Send Command to VikaTech", "type": "main", "index": 0 }]]
+    },
+    "Send Command to VikaTech": {
+      "main": [
+        [{ "node": "Has Reply", "type": "main", "index": 0 }],
+        [{ "node": "Send Error", "type": "main", "index": 0 }]
+      ]
+    },
+    "Has Reply": {
+      "main": [[{ "node": "Send Reply", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": { "executionOrder": "v1" },
+  "active": false
+}
