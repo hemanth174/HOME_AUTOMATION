@@ -1,5 +1,7 @@
 import { timingSafeEqual } from 'node:crypto';
 import { getAdminSupabase } from '@/lib/adminServer';
+import { allowRequest } from '@/lib/rateLimit';
+import { askGemini, assistantConfig } from '@/lib/telegramAssistant.mjs';
 import { runTelegramLightCommand } from '@/lib/telegramLightCommands.mjs';
 
 export const runtime = 'nodejs';
@@ -49,7 +51,10 @@ export async function POST(request) {
   const admin = getAdminSupabase();
   if (!admin) return Response.json({ error: 'Account service is not configured' }, { status: 503 });
   try {
-    const reply = await runTelegramLightCommand({ admin, userId, message });
+    const config = assistantConfig(process.env);
+    const assistant = config && allowRequest(`telegram-ai:${chatId}`, { limit: 20, windowMs: 60_000 })
+      ? (input) => askGemini({ ...input, ...config }) : null;
+    const reply = await runTelegramLightCommand({ admin, userId, message, assistant });
     if (!viaN8n) await replyToTelegram(token, message.chat.id, reply);
     return Response.json({ ok: true, reply });
   } catch (error) {

@@ -9,7 +9,19 @@ Telegram <- n8n <- reply text
 
 n8n never touches Supabase or MQTT. The app finds the device, saves the state and writes the activity log. The existing `devices_mqtt_dispatch` trigger sends the command to the board.
 
-## Commands
+## Gemini assistant
+
+Messages that are not an exact command go to Gemini, which returns a small JSON plan. The server checks every device ID, time and day, then does the work and writes the confirmation. Gemini never writes to the database.
+
+- It can answer questions about devices, boards, schedules, alarms, presets and recent activity.
+- It can switch devices, set one-time alarms and create weekly schedules.
+- It cannot delete or edit anything, or report energy use.
+- It keeps the last few messages for up to 10 minutes. This memory can be lost when the server restarts.
+- Device names, states, timers, presets and the last 40 activity entries are sent to the AI provider with each such message.
+
+Set `GEMINI_API_KEY` (Google AI Studio) on the server. If it is missing, `OPENROUTER_API_KEY` is used and needs credits. `TELEGRAM_AI_MODEL` is optional. If the AI is down, exact commands still work.
+
+## Exact commands (no AI)
 
 | Message | Result |
 | --- | --- |
