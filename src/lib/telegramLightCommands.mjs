@@ -202,7 +202,8 @@ export async function runTelegramLightCommand({
   if (deviceResult.error || boardResult.error) throw deviceResult.error || boardResult.error;
   const devices = deviceResult.data || [];
   const boards = boardResult.data || [];
-  const chatId = message.chat?.id;
+  // Includes the account, so a chat that changes account starts with no memory.
+  const chatId = `${userId}:${message.chat?.id}`;
   const finish = (reply) => { rememberChat(chatId, text, reply, now); return reply; };
 
   // Exact commands run without AI, so basic control still works if Gemini is down.
@@ -225,6 +226,7 @@ export async function runTelegramLightCommand({
     const home = buildHome({ devices, boards, now, ...details });
     plan = checkPlan(await assistant({ text, home, history: recallChat(chatId, now) }), devices, timeZone, now);
   } catch (error) {
+    if (error?.reply) return error.reply;
     console.error('Telegram assistant failed:', error?.message);
     return ASSISTANT_DOWN;
   }

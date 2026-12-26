@@ -1,6 +1,6 @@
 # Telegram device control through n8n
 
-One private Telegram chat controls the devices of one VikaTech account.
+Each user connects their own private Telegram chat to their own VikaTech account.
 
 ```
 Telegram -> n8n -> /api/telegram/webhook?reply=n8n -> Supabase devices.is_on -> MQTT -> ESP32
@@ -8,6 +8,16 @@ Telegram <- n8n <- reply text
 ```
 
 n8n never touches Supabase or MQTT. The app finds the device, saves the state and writes the activity log. The existing `devices_mqtt_dispatch` trigger sends the command to the board.
+
+## How users connect
+
+1. The user presses Start. A chat that is not connected only gets instructions.
+2. They log in on the website, open Settings > Telegram and press Connect Telegram.
+3. They press Open Telegram and Start, or send the 10-character code to the bot. A code works once, for 10 minutes.
+
+Only an approved account on an approved device can create a code. `/disconnect` or Settings > Telegram removes a chat. One account can connect 5 chats. Groups are ignored.
+
+Run `supabase/telegram_links.sql` once before deploying. In n8n, remove "Restrict to Chat IDs" from the Telegram Trigger, or new users never reach the app.
 
 ## Gemini assistant
 
@@ -38,11 +48,11 @@ If two devices share a name, use `<board name> <device name>`. Commands older th
 
 1. Set these on the server (Vercel > Settings > Environment Variables), then redeploy. Never use a `NEXT_PUBLIC_` prefix.
    - `TELEGRAM_WEBHOOK_SECRET`: 32 or more letters and digits, no spaces.
-   - `TELEGRAM_ALLOWED_CHAT_ID`: your private chat ID.
-   - `TELEGRAM_TEST_USER_ID`: the Supabase Auth user ID that owns the devices.
+   - `TELEGRAM_ALLOWED_CHAT_ID` and `TELEGRAM_TEST_USER_ID` (optional): one test chat that works without connecting.
+   - `TELEGRAM_AI_DAILY_LIMIT` (optional): assistant messages per account per day. Default 30.
    - `SUPABASE_SERVICE_ROLE_KEY`: already used by the app.
 2. In n8n, import `docs/n8n-telegram-light-control.json`.
-3. In **Telegram Trigger**, add a Telegram credential with the BotFather token and put your chat ID in "Restrict to Chat IDs". Choose the same credential in **Send Reply** and **Send Error**.
+3. In **Telegram Trigger**, add a Telegram credential with the BotFather token. Choose the same credential in **Send Reply** and **Send Error**.
 4. In **Send Command to VikaTech**, add a Header Auth credential. Name: `X-Telegram-Bot-Api-Secret-Token`. Value: the same `TELEGRAM_WEBHOOK_SECRET`.
 5. Publish (activate) the workflow and send `/devices` to the bot.
 

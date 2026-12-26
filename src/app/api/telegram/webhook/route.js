@@ -1,6 +1,7 @@
 import { timingSafeEqual } from 'node:crypto';
 import { getAdminSupabase } from '@/lib/adminServer';
 import { allowRequest } from '@/lib/rateLimit';
+import { aiDailyLimit, countAiMessage, resolveTelegramAccount } from '@/lib/telegramAccounts.mjs';
 import { askGemini, assistantConfig } from '@/lib/telegramAssistant.mjs';
 import { runTelegramLightCommand } from '@/lib/telegramLightCommands.mjs';
 
@@ -31,9 +32,7 @@ export async function POST(request) {
   const viaN8n = new URL(request.url).searchParams.get('reply') === 'n8n';
   const secret = process.env.TELEGRAM_WEBHOOK_SECRET?.trim();
   const token = process.env.TELEGRAM_BOT_TOKEN?.trim();
-  const chatId = process.env.TELEGRAM_ALLOWED_CHAT_ID?.trim();
-  const userId = process.env.TELEGRAM_TEST_USER_ID?.trim();
-  if (!secret || !chatId || !userId || (!viaN8n && !token)) {
+  if (!secret || (!viaN8n && !token)) {
     return Response.json({ error: 'Telegram integration is not configured' }, { status: 503 });
   }
   if (!validSecret(request.headers.get('x-telegram-bot-api-secret-token'), secret)) {
@@ -44,17 +43,27 @@ export async function POST(request) {
   try { update = await request.json(); }
   catch { return Response.json({ error: 'Invalid JSON' }, { status: 400 }); }
   const message = update?.message;
-  if (!message || String(message.chat?.id) !== chatId || message.chat?.type !== 'private') {
+  const chatId = message?.chat?.id;
+  // Groups are ignored: everyone in a group could control the home.
+  if (!Number.isSafeInteger(chatId) || message.chat.type !== 'private' || message.from?.is_bot) {
+    return Response.json({ ok: true, reply: '' });
+  }
+  if (!allowRequest(`telegram:${chatId}`, { limit: 30, windowMs: 60_000 })) {
     return Response.json({ ok: true, reply: '' });
   }
 
   const admin = getAdminSupabase();
   if (!admin) return Response.json({ error: 'Account service is not configured' }, { status: 503 });
   try {
+    const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || new URL(request.url).origin).trim().replace(/\/$/, '');
+    const account = await resolveTelegramAccount({ admin, message, env: process.env, siteUrl });
     const config = assistantConfig(process.env);
-    const assistant = config && allowRequest(`telegram-ai:${chatId}`, { limit: 20, windowMs: 60_000 })
-      ? (input) => askGemini({ ...input, ...config }) : null;
-    const reply = await runTelegramLightCommand({ admin, userId, message, assistant });
+    const assistant = config && (async (input) => {
+      await countAiMessage({ admin, ...account, limit: aiDailyLimit(process.env) });
+      return askGemini({ ...input, ...config });
+    });
+    const reply = account.reply
+      ?? await runTelegramLightCommand({ admin, userId: account.userId, message, assistant });
     if (!viaN8n) await replyToTelegram(token, message.chat.id, reply);
     return Response.json({ ok: true, reply });
   } catch (error) {

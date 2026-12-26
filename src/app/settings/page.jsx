@@ -2,7 +2,7 @@
 
 import AppSelect from '@/components/AppSelect';
 import { useEffect, useState } from "react";
-import { Bell, Keyboard, LayoutGrid, Mail, Mic, MonitorSmartphone, RotateCcw, SlidersHorizontal, Zap } from "lucide-react";
+import { Bell, Keyboard, LayoutGrid, Mail, Mic, MonitorSmartphone, RotateCcw, Send, SlidersHorizontal, Zap } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import {
   ensurePushSubscription,
@@ -19,6 +19,7 @@ import {
 import Toast from "@/components/Toast";
 import { DASHBOARD_SHORTCUTS, defaultShortcuts, readShortcuts, shortcutLabel, writeShortcuts } from "@/lib/dashboardShortcuts";
 import DeviceSessionsSection from '@/components/DeviceSessionsSection';
+import TelegramSection from '@/components/TelegramSection';
 
 function SettingSwitch({ label, description, checked, onChange, disabled = false }) {
   return (
@@ -112,6 +113,8 @@ export default function SettingsPage() {
         window.location.href = "/login";
         return;
       }
+      // The Telegram bot links straight to its own tab.
+      if (new URLSearchParams(window.location.search).get("tab") === "telegram") setActiveTab("telegram");
 
       const { data } = await supabase
         .from("user_settings")
@@ -426,6 +429,7 @@ export default function SettingsPage() {
             { id: "energy", label: "Energy", icon: Zap },
             { id: "notifications", label: "Notifications", icon: Bell },
             { id: "devices", label: "Devices", icon: MonitorSmartphone },
+            { id: "telegram", label: "Telegram", icon: Send },
             { id: "reports", label: "Email reports", icon: Mail },
             { id: "voice", label: "Voice", icon: Mic },
             { id: "shortcuts", label: "Shortcuts", icon: Keyboard },
@@ -764,6 +768,8 @@ export default function SettingsPage() {
         )}
 
         {activeTab === "devices" && <DeviceSessionsSection />}
+
+        {activeTab === "telegram" && <TelegramSection />}
 
         {activeTab === "voice" && (
         <section className="rounded-2xl border border-border bg-card p-4 sm:p-8 shadow-lg">

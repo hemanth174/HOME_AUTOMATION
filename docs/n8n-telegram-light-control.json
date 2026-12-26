@@ -4,7 +4,7 @@
     {
       "parameters": {
         "updates": ["message"],
-        "additionalFields": { "chatIds": "REPLACE_WITH_YOUR_CHAT_ID" }
+        "additionalFields": {}
       },
       "id": "f8dbe9a3-ec32-4f2c-84c9-935e41661b04",
       "name": "Telegram Trigger",
