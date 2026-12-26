@@ -123,6 +123,7 @@ export default function BoardsPage() {
         user_id: user.id,
         board_identifier: trimmedId,
         name: trimmedName,
+        last_seen: null, // A new board is offline until it reports for the first time.
       })
       .select("id")
       .single();

@@ -431,6 +431,7 @@ export default function useDashboardController() {
           user_id: user.id,
           board_identifier: boardIdentifier.trim(),
           name: boardName.trim() || "New Board",
+          last_seen: null, // A new board is offline until it reports for the first time.
         })
         .select("id")
         .single();
